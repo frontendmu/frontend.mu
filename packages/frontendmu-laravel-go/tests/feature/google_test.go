@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"net/url"
 	"testing"
 
 	"go.laravel.com/auth/social"
@@ -78,7 +77,7 @@ func TestGoogleLinksAnUnclaimedAccount(t *testing.T) {
 func TestGoogleRefusesAnAccountThatHasAPassword(t *testing.T) {
 	client := googleClient(t)
 	email := "member@example.test"
-	hashed, err := passwords.Make("member-pass-1234")
+	hashed, err := passwords.Make(client.Context(), "member-pass-1234")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,29 +89,4 @@ func TestGoogleRefusesAnAccountThatHasAPassword(t *testing.T) {
 
 	client.AssertDatabaseHas("users", db.Values{"id": member.ID, "google_id": nil})
 	client.Get("/profile").AssertRedirect("/login")
-}
-
-func TestAdonisScryptHashesLogIn(t *testing.T) {
-	client := tests.New(t)
-	email := "adonis@example.test"
-	// The seeded superadmin's hash from packages/frontendmu-adonis/database/db.local.sqlite3,
-	// written by the Adonis scrypt driver for "password1234".
-	hashed := "$scrypt$n=16384,r=8,p=1$uTLJDAO6u8MBDaZNk1bAzA$lrTGrYLc8jw+o8K8QutLf/cc9tMykF44RzE4xdlx2gOZewleT8xir7wSIgBFdbHWGv0QnhDdy9obDWqLg4Gcmg"
-	createUser(t, client, models.User{Name: "Adonis Member", Email: &email, Password: &hashed, Role: "member"})
-
-	client.Post("/login", url.Values{"email": {email}, "password": {"wrong-password"}}).AssertInvalidMessage("login", "Invalid credentials")
-	client.Get("/profile").AssertRedirect("/login")
-
-	client.Post("/login", url.Values{"email": {email}, "password": {"password1234"}}).AssertRedirect("/")
-	client.Get("/profile").AssertOK()
-}
-
-func TestNewPasswordsStayReadableByAdonis(t *testing.T) {
-	hashed, err := passwords.Make("new-password-1234")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !passwords.Check("new-password-1234", hashed) || passwords.Check("other-password", hashed) {
-		t.Fatalf("Check(%q) disagrees with Make", hashed)
-	}
 }

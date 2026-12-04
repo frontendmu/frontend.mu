@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -36,7 +37,8 @@ func (f *Register) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Min(2), rule.Max(255)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)),
-		rule.Field(&f.Password, rule.Required, rule.Min(8), rule.Max(128)),
+		// hash.Password: bcrypt reads only 72 bytes (Adonis allowed 128 characters).
+		rule.Field(&f.Password, rule.Required, rule.Min(8), rule.Max(128), hash.Password),
 		rule.Field(&f.ConfirmPassword, rule.Required, rule.Same(&f.Password)),
 	)
 }
@@ -69,7 +71,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func create(r *web.Request, form Register) (models.User, error) {
-	hashed, err := passwords.Make(form.Password)
+	hashed, err := passwords.Make(r, form.Password)
 	if err != nil {
 		return models.User{}, err
 	}

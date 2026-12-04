@@ -49,6 +49,15 @@ func Store(r *web.Request) *web.Response {
 	if err != nil || user.Password == nil || !passwords.Check(form.Password, *user.Password) {
 		return web.Back().WithError("login", "Invalid credentials")
 	}
+	if passwords.NeedsRehash(r, form.Password, *user.Password) {
+		hashed, err := passwords.Make(r, form.Password)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := model.Update(r, &user, db.Values{"password": hashed}); err != nil {
+			return web.Fail(err)
+		}
+	}
 
 	if err := auth.Login(r, &user, false); err != nil {
 		return web.Fail(err)
