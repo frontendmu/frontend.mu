@@ -1,0 +1,151 @@
+/**
+ * Prop-level parity: every page's Inertia page object (component, url, props)
+ * and SEO head tags must match the reference backend exactly. Runs only when
+ * PARITY_REFERENCE names a reference backend.
+ */
+import type { APIRequestContext } from '@playwright/test'
+import { ADMIN, MEMBER_WITH_PHONE, UPCOMING_EVENT } from '../fixtures.ts'
+import { test, expect, client, apiLogin, readInertiaPage, readHead } from './support.ts'
+import type { Credentials, PublicMeetup } from './support.ts'
+
+const GUEST_PAGES = [
+  '/',
+  '/meetups',
+  '/speakers',
+  '/sponsors',
+  '/team',
+  '/sponsor-us',
+  '/about',
+  '/community',
+  '/branding',
+  '/history',
+  '/contribute',
+  '/code-of-conduct',
+  '/coding-guidelines',
+  '/api-docs',
+  '/privacy',
+  '/terms',
+  '/login',
+  '/register',
+  '/login?next=/profile',
+  '/definitely-not-a-route',
+  '/speaker/00000000-0000-4000-8000-00000000dead',
+]
+
+const SIGNED_IN_PAGES = ['/', '/meetups', `/meetup/${UPCOMING_EVENT.slug}`, '/profile']
+
+const JSON_ENDPOINTS = [
+  '/api/public/v1/meetups',
+  '/api/public/v1/meetups/next',
+  `/api/public/v1/meetups/${UPCOMING_EVENT.slug}`,
+  `/api/events/${UPCOMING_EVENT.id}/rsvp/status`,
+]
+
+/** Rewrites values that legitimately differ between two runs or servers. */
+function normalize(value: unknown, origin: string): unknown {
+  const json = JSON.stringify(value).split(origin).join('<origin>')
+  return JSON.parse(json, (key, v) => {
+    if (key === 'csrfToken' && typeof v === 'string' && v.length > 0) return '<csrf>'
+    // meetups/show falls back to "now" for the RSVP window when nobody has RSVPd yet.
+    if (key === 'rsvpOpenAt' && typeof v === 'string') {
+      const age = Math.abs(Date.now() - Date.parse(v))
+      if (age < 5 * 60_000) return '<now>'
+    }
+    return v
+  })
+}
+
+type Side = { api: APIRequestContext; origin: string }
+
+async function sides(
+  baseURL: string,
+  referenceURL: string,
+  credentials?: Credentials
+): Promise<[Side, Side]> {
+  const subject = { api: await client(baseURL), origin: baseURL }
+  const reference = { api: await client(referenceURL), origin: referenceURL }
+  if (credentials) {
+    await apiLogin(subject.api, credentials)
+    await apiLogin(reference.api, credentials)
+  }
+  return [subject, reference]
+}
+
+async function comparePage(path: string, [subject, reference]: [Side, Side]) {
+  const [actual, expected] = await Promise.all([subject.api.get(path), reference.api.get(path)])
+  expect(actual.status(), `${path} status`).toBe(expected.status())
+
+  const [actualHtml, expectedHtml] = [await actual.text(), await expected.text()]
+  const pick = (html: string) => {
+    const { component, url, props } = readInertiaPage(html)
+    return { component, url, props }
+  }
+  expect(normalize(pick(actualHtml), subject.origin), `${path} page object`).toEqual(
+    normalize(pick(expectedHtml), reference.origin)
+  )
+  expect(normalize(readHead(actualHtml), subject.origin), `${path} head`).toEqual(
+    normalize(readHead(expectedHtml), reference.origin)
+  )
+}
+
+async function compareJson(path: string, [subject, reference]: [Side, Side]) {
+  const [actual, expected] = await Promise.all([
+    subject.api.get(path, { headers: { Accept: 'application/json' } }),
+    reference.api.get(path, { headers: { Accept: 'application/json' } }),
+  ])
+  expect(actual.status(), `${path} status`).toBe(expected.status())
+  expect(normalize(await actual.json(), subject.origin), path).toEqual(
+    normalize(await expected.json(), reference.origin)
+  )
+}
+
+test.describe('Inertia props and head tags match the reference backend', () => {
+  test.skip(({ referenceURL }) => !referenceURL, 'set PARITY_REFERENCE to compare backends')
+
+  test('guest pages', async ({ baseURL, referenceURL }) => {
+    const pair = await sides(baseURL!, referenceURL!)
+    for (const path of GUEST_PAGES) await comparePage(path, pair)
+  })
+
+  test('every meetup, speaker and sponsor page', async ({ baseURL, referenceURL }) => {
+    const pair = await sides(baseURL!, referenceURL!)
+    const meetups: PublicMeetup[] = await (
+      await pair[1].api.get('/api/public/v1/meetups')
+    ).json()
+
+    const speakers = new Set(meetups.flatMap((m) => m.speakers.map((s) => s.id)))
+    const sponsors = new Set(meetups.flatMap((m) => m.sponsors.map((s) => s.id)))
+
+    for (const meetup of meetups) await comparePage(`/meetup/${meetup.slug}`, pair)
+    for (const id of speakers) await comparePage(`/speaker/${id}`, pair)
+    for (const id of sponsors) await comparePage(`/sponsor/${id}`, pair)
+  })
+
+  test('pages for a signed-in member', async ({ baseURL, referenceURL }) => {
+    const pair = await sides(baseURL!, referenceURL!, MEMBER_WITH_PHONE)
+    for (const path of SIGNED_IN_PAGES) await comparePage(path, pair)
+  })
+
+  test('pages for an admin', async ({ baseURL, referenceURL }) => {
+    const pair = await sides(baseURL!, referenceURL!, ADMIN)
+    for (const path of SIGNED_IN_PAGES) await comparePage(path, pair)
+  })
+
+  test('JSON endpoints', async ({ baseURL, referenceURL }) => {
+    for (const credentials of [undefined, MEMBER_WITH_PHONE]) {
+      const pair = await sides(baseURL!, referenceURL!, credentials)
+      for (const path of JSON_ENDPOINTS) await compareJson(path, pair)
+    }
+  })
+
+  test('sitemap.xml', async ({ baseURL, referenceURL }) => {
+    const [subject, reference] = await sides(baseURL!, referenceURL!)
+    const [actual, expected] = await Promise.all([
+      subject.api.get('/sitemap.xml'),
+      reference.api.get('/sitemap.xml'),
+    ])
+    expect((await actual.text()).split(baseURL!).join('<origin>')).toBe(
+      (await expected.text()).split(referenceURL!).join('<origin>')
+    )
+  })
+})
