@@ -41,6 +41,7 @@ func Options() laravel.Options {
 			m.Web.Append(inertia.Middleware{Share: share, Version: assetVersion})
 			m.Web.Append(seo.Defaults{})
 		},
+		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,
 
 		Drivers:    []db.Driver{sqlite.Driver},

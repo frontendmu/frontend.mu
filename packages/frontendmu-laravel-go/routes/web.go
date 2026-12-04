@@ -5,18 +5,19 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 
+	"app/handlers/googleauth"
 	"app/handlers/home"
 	"app/handlers/meetups"
 	"app/handlers/pages"
 	"app/handlers/profile"
 	"app/handlers/publicapi"
+	"app/handlers/registrations"
 	"app/handlers/rsvps"
 	"app/handlers/sessions"
 	"app/handlers/sitemap"
 	"app/handlers/speakers"
 	"app/handlers/sponsors"
 	"app/handlers/team"
-	"app/seo"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -51,7 +52,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/login", sessions.Create).Name("login")
 	route.Post("/login", sessions.Store)
 	route.Post("/logout", sessions.Destroy)
-	route.Get("/register", pages.Static("auth/register", seo.Input{})).Name("register")
+	route.Get("/register", registrations.Create).Name("register")
+	route.Post("/register", registrations.Store)
+	route.Get("/auth/google", googleauth.Redirect)
+	route.Get("/auth/google/callback", googleauth.Callback)
 
 	signedIn := route.Middleware(auth.Authenticate{})
 	signedIn.Get("/profile", profile.Show).Name("profile.show")
