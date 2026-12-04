@@ -1,6 +1,8 @@
-// Package seo renders the <title>, description, canonical and Open Graph tags
-// into the root view for crawlers, as app/utils/seo.ts does in the Adonis app.
-// Pages don't use server-side rendering, so these tags are all a crawler sees.
+// Package seo sets the <title>, description, canonical and Open Graph tags
+// for crawlers, as app/utils/seo.ts does in the Adonis app, through Laravel
+// Go's head package. Pages don't use server-side rendering, so these tags are
+// all a crawler sees; the shared app.ts keeps them after hydration with
+// Inertia's serverHead option.
 package seo
 
 import (
@@ -10,7 +12,7 @@ import (
 	"strings"
 
 	"go.laravel.com/config"
-	"go.laravel.com/inertia"
+	"go.laravel.com/head"
 	"go.laravel.com/web"
 )
 
@@ -25,18 +27,6 @@ var (
 	noindexPrefixes = []string{"/admin", "/profile", "/login", "/register", "/auth"}
 	httpURL         = regexp.MustCompile(`(?i)^https?://`)
 )
-
-// Meta is what the root view (resources/views/app.html) renders.
-type Meta struct {
-	Title         string
-	Description   string
-	Canonical     string
-	OgTitle       string
-	OgDescription string
-	OgImage       string
-	OgType        string
-	Noindex       bool
-}
 
 // Input overrides the defaults for one page. Empty fields keep the default.
 // Canonical and OgImage may be site paths.
@@ -72,9 +62,17 @@ func CanonicalURL(ctx context.Context, path string) string {
 	return base + path
 }
 
-// Set computes the page's meta from the request path and input, and hands it
-// to the root view.
+// Set merges the page's tags, computed from the request path and input, into
+// its head.
 func Set(r *web.Request, in Input) {
+	merge(r, in, true)
+}
+
+// merge works out the page's tags the way app/utils/seo.ts does. A canonical
+// link (and og:url) is merged only when withCanonical is set, because a head
+// layer can't take one away: a page that turns out to be missing (noindex)
+// must not inherit the canonical of the URL it was asked for.
+func merge(r *web.Request, in Input, withCanonical bool) {
 	path := r.URL.Path
 	noindex := false
 	for _, prefix := range noindexPrefixes {
@@ -82,43 +80,58 @@ func Set(r *web.Request, in Input) {
 			noindex = true
 		}
 	}
+	if in.Noindex != nil {
+		noindex = *in.Noindex
+	}
 
-	meta := Meta{
-		Title:       siteName,
-		Description: cmp.Or(in.Description, defaultSummary),
-		Canonical:   CanonicalURL(r, path),
-		OgType:      cmp.Or(in.OgType, "website"),
-		Noindex:     noindex,
-	}
+	title := siteName
 	if in.Title != "" {
-		meta.Title = in.Title + titleSuffix
+		title = in.Title + titleSuffix
 	}
-	if in.Canonical != "" {
-		meta.Canonical = in.Canonical
-		if !strings.HasPrefix(in.Canonical, "http") {
-			meta.Canonical = CanonicalURL(r, in.Canonical)
+	description := cmp.Or(in.Description, defaultSummary)
+	h := head.Head{
+		Title:         title,
+		TitleTemplate: "%s",
+		Description:   description,
+		Type:          cmp.Or(in.OgType, "website"),
+		SiteName:      siteName,
+		TwitterCard:   "summary",
+		Meta: map[string]string{
+			"og:title":       cmp.Or(in.OgTitle, title),
+			"og:description": cmp.Or(in.OgDescription, description),
+		},
+	}
+	if noindex {
+		h.Robots = "noindex,follow"
+	} else if withCanonical {
+		canonical := CanonicalURL(r, path)
+		if in.Canonical != "" {
+			canonical = in.Canonical
+			if !strings.HasPrefix(in.Canonical, "http") {
+				canonical = CanonicalURL(r, in.Canonical)
+			}
 		}
+		h.Canonical = head.CanonicalURL(canonical)
+		h.Meta["og:url"] = canonical
 	}
 	if in.OgImage != "" {
-		meta.OgImage = in.OgImage
+		image := in.OgImage
 		if !strings.HasPrefix(in.OgImage, "http") {
-			meta.OgImage = SiteURL(r) + "/" + strings.TrimPrefix(in.OgImage, "/")
+			image = SiteURL(r) + "/" + strings.TrimPrefix(in.OgImage, "/")
 		}
-	}
-	meta.OgTitle = cmp.Or(in.OgTitle, meta.Title)
-	meta.OgDescription = cmp.Or(in.OgDescription, meta.Description)
-	if in.Noindex != nil {
-		meta.Noindex = *in.Noindex
+		h.Images = []head.Image{{URL: image}}
+		h.TwitterCard = "summary_large_image"
 	}
 
-	inertia.ViewData(r, "seo", meta)
+	head.Merge(r, h)
 }
 
-// Defaults gives every page the default meta, so handlers only call Set when
-// they have something to add, as the Adonis Inertia middleware does.
+// Defaults gives every page the default tags, as the Adonis Inertia middleware
+// does, except the canonical link: each public page's handler calls Set, which
+// adds it.
 type Defaults struct{}
 
 func (Defaults) Handle(r *web.Request, next web.Next) *web.Response {
-	Set(r, Input{})
+	merge(r, Input{}, false)
 	return next(r)
 }

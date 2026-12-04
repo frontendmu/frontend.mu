@@ -88,6 +88,22 @@ test.describe('SEO head tags', () => {
     expect(head['property:og:type']).toBe('article')
     expect(head['name:description']).toBe('A meetup the parity suite RSVPs to.')
   })
+
+  // Inertia's head manager drops server tags marked data-inertia once the app
+  // mounts, unless app.ts asks it to keep the server's (serverHead).
+  test('the tags survive hydration', async ({ page, baseURL }) => {
+    await page.goto('/about')
+    await expect(page.locator('h1').first()).toBeVisible()
+    await page.waitForTimeout(100)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${baseURL}/about`)
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'About · coders.mu')
+    await expect(page).toHaveTitle('About · coders.mu')
+
+    await page.goto('/meetups')
+    await page.locator(`a[href$="/meetup/${UPCOMING_EVENT.slug}"]`).first().click()
+    await expect(page).toHaveURL(new RegExp(`/meetup/${UPCOMING_EVENT.slug}$`))
+    await expect(page).toHaveTitle(`${UPCOMING_EVENT.title} · coders.mu`)
+  })
 })
 
 test.describe('redirects and gone pages', () => {

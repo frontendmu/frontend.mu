@@ -3,33 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    {{- with .Data.seo}}
-    <title data-inertia>{{.Title}}</title>
-    <meta name="description" content="{{.Description}}">
-    {{- if .Noindex}}
-    <meta name="robots" content="noindex,follow">
-    {{- else}}
-    <link rel="canonical" href="{{.Canonical}}">
-    {{- end}}
-    <meta property="og:site_name" content="coders.mu">
-    <meta property="og:type" content="{{.OgType}}">
-    <meta property="og:title" content="{{.OgTitle}}">
-    <meta property="og:description" content="{{.OgDescription}}">
-    {{- if not .Noindex}}
-    <meta property="og:url" content="{{.Canonical}}">
-    {{- end}}
-    {{- if .OgImage}}
-    <meta property="og:image" content="{{.OgImage}}">
-    {{- end}}
-    <meta name="twitter:card" content="{{if .OgImage}}summary_large_image{{else}}summary{{end}}">
-    <meta name="twitter:title" content="{{.OgTitle}}">
-    <meta name="twitter:description" content="{{.OgDescription}}">
-    {{- if .OgImage}}
-    <meta name="twitter:image" content="{{.OgImage}}">
-    {{- end}}
-    {{- else}}
-    <title data-inertia>coders.mu</title>
-    {{- end}}
+    {{/* Title, description, canonical and social tags from package seo. */}}
+    {{.Head}}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,8 +19,6 @@
       })();
     </script>
     {{vite "resources/js/app.ts"}}
-    {{/* The seo tags above replace Laravel's .Head, as in the Adonis layout:
-         pages don't use server-side rendering. */}}
 </head>
 <body>
     {{.Body}}

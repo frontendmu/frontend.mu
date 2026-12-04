@@ -21,6 +21,10 @@ createInertiaApp({
     return `${trimmed} · coders.mu`
   },
 
+  // Keep the head tags the Laravel Go backend renders (sent again in its `head`
+  // prop) after hydration. Adonis sends no `head` prop, so it's a no-op there.
+  serverHead: true,
+
   // Plain import.meta.glob lookup (no backend helper) so the Laravel Go app can
   // build this same entry.
   resolve: async (name: string) => {

@@ -62,22 +62,26 @@ function decodeHtml(value: string): string {
     .replace(/&amp;/g, '&')
 }
 
-/** SEO tags the root view renders into <head>, keyed by tag. */
+/**
+ * SEO tags the root view renders into <head>, keyed by tag. Laravel Go's head
+ * package marks each tag with a data-inertia key; Adonis marks only <title>.
+ */
 export function readHead(html: string): Record<string, string> {
   const head = html.slice(0, html.indexOf('</head>'))
   const tags: Record<string, string> = {}
+  const key = '(?:data-inertia="[^"]*"\\s+)?'
 
   const title = head.match(/<title[^>]*>([\s\S]*?)<\/title>/)
   if (title) tags.title = decodeHtml(title[1].trim())
 
-  for (const [, attr, key, content] of head.matchAll(
-    /<meta\s+(name|property)="([^"]+)"\s+content="([^"]*)"\s*\/?>/g
+  for (const [, attr, name, content] of head.matchAll(
+    new RegExp(`<meta\\s+${key}(name|property)="([^"]+)"\\s+content="([^"]*)"\\s*/?>`, 'g')
   )) {
-    if (key === 'viewport') continue
-    tags[`${attr}:${key}`] = decodeHtml(content)
+    if (name === 'viewport') continue
+    tags[`${attr}:${name}`] = decodeHtml(content)
   }
 
-  const canonical = head.match(/<link rel="canonical" href="([^"]*)"/)
+  const canonical = head.match(new RegExp(`<link\\s+${key}rel="canonical" href="([^"]*)"`))
   if (canonical) tags.canonical = decodeHtml(canonical[1])
 
   return tags
