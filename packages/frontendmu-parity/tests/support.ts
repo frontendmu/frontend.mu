@@ -140,7 +140,9 @@ export async function inertiaSubmit(
   data?: Record<string, unknown>,
   options: { multipart?: Record<string, string | { name: string; mimeType: string; buffer: Buffer }> } = {}
 ) {
+  // The headers @inertiajs/core sends on every visit.
   const headers = {
+    Accept: 'text/html, application/xhtml+xml',
     'X-Inertia': 'true',
     'X-Inertia-Version': '1',
     'X-Requested-With': 'XMLHttpRequest',
