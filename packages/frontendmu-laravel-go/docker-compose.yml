@@ -1,0 +1,34 @@
+# Production stack for the Laravel Go backend: the same Caddy front as the
+# Adonis stack, and the same data. Run one stack or the other, never both:
+# both bind ports 80/443 and write the same SQLite file.
+#
+# Switching over from packages/frontendmu-adonis (see README.md):
+#   docker compose -f ../frontendmu-adonis/docker-compose.yml down
+#   docker compose run --rm app migrate --force
+#   docker compose up -d
+services:
+  app:
+    image: ghcr.io/frontendmu/frontend.mu/laravel-go:latest
+    env_file: .env
+    volumes:
+      # The Adonis stack's tmp/ holds db.production.sqlite3 (and uploads when
+      # DRIVE_DISK=fs); the image reads it as /app/data.
+      - ../frontendmu-adonis/tmp:/app/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

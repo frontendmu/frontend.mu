@@ -35,6 +35,9 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Only the public meetups API is open to other origins, as in the Adonis CORS config.
 			m.Replace(middleware.HandleCORS{Paths: []string{"api/public/*"}})
+			// In production Caddy proxies to the app over the compose network, so
+			// trust X-Forwarded-* from private addresses (https URLs, visitor IPs).
+			m.Proxies = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}
 
 			m.Web.Append(security.Headers{})
 			m.Web.Append(auth.Session[models.User]{})
