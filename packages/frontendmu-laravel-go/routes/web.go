@@ -1,13 +1,16 @@
 package routes
 
 import (
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 
 	"app/handlers/home"
 	"app/handlers/meetups"
 	"app/handlers/pages"
+	"app/handlers/profile"
 	"app/handlers/publicapi"
+	"app/handlers/rsvps"
 	"app/handlers/sessions"
 	"app/handlers/sitemap"
 	"app/handlers/speakers"
@@ -49,6 +52,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/login", sessions.Store)
 	route.Post("/logout", sessions.Destroy)
 	route.Get("/register", pages.Static("auth/register", seo.Input{})).Name("register")
+
+	signedIn := route.Middleware(auth.Authenticate{})
+	signedIn.Get("/profile", profile.Show).Name("profile.show")
+	signedIn.Put("/profile", profile.Update).Name("profile.update")
+
+	route.Get("/api/events/{eventId}/rsvp/status", rsvps.Status).Where("eventId", routing.UUID)
+	signedIn.Post("/api/events/{eventId}/rsvp", rsvps.Store).Where("eventId", routing.UUID)
+	signedIn.Delete("/api/events/{eventId}/rsvp", rsvps.Destroy).Where("eventId", routing.UUID)
 
 	route.Fallback(pages.NotFound)
 }

@@ -6,7 +6,19 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 )
+
+// PhoneRules validate a phone number as the Adonis validators do: 7–20
+// characters of digits, spaces, dashes and brackets, an optional leading +,
+// and at least five digits.
+var PhoneRules = []validation.Rule{
+	rule.Min(7),
+	rule.Max(20),
+	rule.Regex(`^\+?[0-9 \-()]+$`),
+	rule.Regex(`[0-9].*[0-9].*[0-9].*[0-9].*[0-9]`),
+}
 
 type User struct {
 	ID                string `db:",uuid"`
