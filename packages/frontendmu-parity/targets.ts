@@ -70,7 +70,7 @@ export function target(name: TargetName): Target {
       APP_ENV: 'local',
       APP_DEBUG: 'false',
       APP_URL: baseURL,
-      APP_KEY: 'base64:cGFyaXR5LXN1aXRlLWFwcC1rZXktMDEyMzQ1Njc4OWFi',
+      APP_KEY: 'base64:cGFyaXR5LXN1aXRlLWFwcC1rZXktMDEyMzQ1Njc4OWE=',
       SERVER_HOST: '127.0.0.1',
       SERVER_PORT: String(port),
       DATABASE_URL: `sqlite://${database}`,

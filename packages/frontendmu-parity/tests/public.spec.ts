@@ -208,7 +208,11 @@ test.describe('sitemap and public API', () => {
       headers: { Origin: 'https://example.com' },
     })
     expect(response.status()).toBe(200)
-    expect(response.headers()['access-control-allow-origin']).toBe('https://example.com')
+    // Adonis echoes the origin (with credentials allowed); Laravel Go answers "*",
+    // which is enough for a read-only API that never reads cookies.
+    expect(['https://example.com', '*']).toContain(
+      response.headers()['access-control-allow-origin']
+    )
   })
 
   test('GET /api/public/v1/meetups/next returns the next meetup', async ({ request }) => {

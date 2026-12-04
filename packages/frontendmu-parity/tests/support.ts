@@ -51,10 +51,12 @@ export function readInertiaPage(html: string): InertiaPage {
   throw new Error('No Inertia page object found in the response')
 }
 
+/** Decodes the entities template engines emit (Edge writes &#x27;, Go writes &#39;). */
 function decodeHtml(value: string): string {
   return value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')

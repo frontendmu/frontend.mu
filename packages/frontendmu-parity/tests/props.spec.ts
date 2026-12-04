@@ -77,8 +77,11 @@ async function comparePage(path: string, [subject, reference]: [Side, Side]) {
 
   const [actualHtml, expectedHtml] = [await actual.text(), await expected.text()]
   const pick = (html: string) => {
+    // Laravel Go always adds a `head` prop (its server-rendered head tags); the
+    // shared pages don't read it.
     const { component, url, props } = readInertiaPage(html)
-    return { component, url, props }
+    const { head: _head, ...rest } = props
+    return { component, url, props: rest }
   }
   expect(normalize(pick(actualHtml), subject.origin), `${path} page object`).toEqual(
     normalize(pick(expectedHtml), reference.origin)

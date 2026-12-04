@@ -48,11 +48,8 @@ function scryptHash(password: string): string {
   return `$scrypt$n=16384,r=8,p=1$${b64(salt)}$${b64(key)}`
 }
 
-function sqlDateTime(date: Date): string {
-  return date.toISOString().slice(0, 19).replace('T', ' ')
-}
-
-const now = sqlDateTime(new Date())
+// Fixed, so both backends' copies serve identical created/updated timestamps.
+const now = '2026-12-01 12:00:00'
 const db = new DatabaseSync(database)
 
 const insertUser = db.prepare(`
@@ -86,7 +83,7 @@ db.prepare(
   UPCOMING_EVENT.slug,
   UPCOMING_EVENT.title,
   '<p>A meetup the parity suite RSVPs to.</p>',
-  sqlDateTime(eventDate),
+  eventDate.toISOString().slice(0, 19).replace('T', ' '),
   UPCOMING_EVENT.seats,
   now,
   now
