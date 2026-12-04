@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"strings"
 	"time"
@@ -117,12 +119,10 @@ func Store(r *web.Request) *web.Response {
 	if !strings.HasPrefix(form.Key, "events/"+event.ID+"/") {
 		return badRequest("Key does not belong to this event")
 	}
-	uploaded, err := storage.Use(media.Disk).Exists(r, form.Key)
-	if err != nil {
+	if problem, err := checkUpload(r, form.Key); err != nil {
 		return web.Fail(err)
-	}
-	if !uploaded {
-		return badRequest("Object was not uploaded to storage")
+	} else if problem != "" {
+		return badRequest(problem)
 	}
 
 	order := form.Order
@@ -147,6 +147,41 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]any{"photo": transform.NewPhoto(&photo)}).WithStatus(http.StatusCreated)
+}
+
+// checkUpload makes sure the browser stored what it was presigned for: at most
+// 10 MB of JPEG, PNG or WebP, judged by the bytes rather than the name or the
+// Content-Type it sent. A file that fails is deleted. A signed URL can't
+// enforce this by itself (Laravel Go caps a local upload at the 16 MiB upload
+// limit, and R2 takes whatever the browser PUTs).
+func checkUpload(ctx context.Context, key string) (string, error) {
+	disk := storage.Use(media.Disk)
+	file, err := disk.ReadStream(ctx, key)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "Object was not uploaded to storage", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	head := make([]byte, 512)
+	n, err := io.ReadFull(file, head)
+	file.Close()
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+
+	problem := ""
+	if file.Size > maxPhotoBytes {
+		problem = "File exceeds 10 MB"
+	} else if _, ok := extensions[http.DetectContentType(head[:n])]; !ok {
+		problem = "Unsupported file type"
+	}
+	if problem != "" {
+		if err := disk.Delete(ctx, key); err != nil {
+			return "", err
+		}
+	}
+	return problem, nil
 }
 
 // photo loads the route's photo, which must belong to the route's meetup.
