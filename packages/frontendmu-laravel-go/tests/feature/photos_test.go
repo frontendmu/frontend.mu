@@ -32,7 +32,9 @@ func photoEditor(t *testing.T) (*laraveltest.Client, models.Event) {
 		t.Fatal(err)
 	}
 	for _, step := range []func() error{
-		func() error { return db.Table("roles").Insert(ctx, db.Values{"id": 1, "name": "organizer", "created_at": now}) },
+		func() error {
+			return db.Table("roles").Insert(ctx, db.Values{"id": 1, "name": "organizer", "created_at": now})
+		},
 		func() error {
 			return db.Table("permissions").Insert(ctx, db.Values{"id": 1, "name": "edit-event", "created_at": now})
 		},

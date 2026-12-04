@@ -1,6 +1,6 @@
-// Package models maps the tables the Adonis app's Lucid migrations create.
-// While both apps run, Adonis owns the schema, so these structs follow its
-// column names and UUID string keys rather than Laravel's defaults.
+// Package models maps the tables the Adonis app's Lucid migrations created,
+// which the baseline migration adopts, so these structs follow its column
+// names and UUID string keys rather than Laravel's defaults.
 package models
 
 import (

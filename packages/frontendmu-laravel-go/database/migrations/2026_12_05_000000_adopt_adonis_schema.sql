@@ -1,14 +1,8 @@
-CREATE TABLE `adonis_schema`(
-  `id` integer not null primary key autoincrement,
-  `name` varchar(255) not null,
-  `batch` integer not null,
-  `migration_time` datetime default CURRENT_TIMESTAMP
-);
-CREATE TABLE `adonis_schema_versions`(
-  `version` integer,
-  primary key(`version`)
-);
-CREATE TABLE `session_speakers`(
+-- The coders.mu schema as the Adonis app's 28 Lucid migrations left it, through
+-- 1777600000000_add_storage_key_to_event_photos. Every statement is IF NOT
+-- EXISTS so the baseline migration can run on the live Adonis database.
+
+CREATE TABLE IF NOT EXISTS `session_speakers`(
   `session_id` char(36) not null,
   `speaker_id` char(36) not null,
   `created_at` datetime not null,
@@ -16,7 +10,7 @@ CREATE TABLE `session_speakers`(
   foreign key(`speaker_id`) references `users`(`id`) on delete CASCADE,
   primary key(`session_id`, `speaker_id`)
 );
-CREATE TABLE `event_sponsors`(
+CREATE TABLE IF NOT EXISTS `event_sponsors`(
   `event_id` char(36) not null,
   `sponsor_id` char(36) not null,
   `created_at` datetime not null,
@@ -24,7 +18,7 @@ CREATE TABLE `event_sponsors`(
   foreign key(`sponsor_id`) references `sponsors`(`id`) on delete CASCADE,
   primary key(`event_id`, `sponsor_id`)
 );
-CREATE TABLE `event_photos`(
+CREATE TABLE IF NOT EXISTS `event_photos`(
   `id` char(36) not null,
   `event_id` char(36) not null,
   `photo_url` varchar(255) not null,
@@ -35,8 +29,8 @@ CREATE TABLE `event_photos`(
   foreign key(`event_id`) references `events`(`id`) on delete CASCADE,
   primary key(`id`)
 );
-CREATE INDEX `event_photos_event_id_index` on `event_photos`(`event_id`);
-CREATE TABLE `pages`(
+CREATE INDEX IF NOT EXISTS `event_photos_event_id_index` on `event_photos`(`event_id`);
+CREATE TABLE IF NOT EXISTS `pages`(
   `id` char(36) not null,
   `slug` varchar(255) not null,
   `title` varchar(255) not null,
@@ -47,10 +41,10 @@ CREATE TABLE `pages`(
   `updated_at` datetime null,
   primary key(`id`)
 );
-CREATE UNIQUE INDEX `pages_slug_unique` on `pages`(`slug`);
-CREATE INDEX `pages_slug_index` on `pages`(`slug`);
-CREATE INDEX `pages_status_index` on `pages`(`status`);
-CREATE TABLE "users"(
+CREATE UNIQUE INDEX IF NOT EXISTS `pages_slug_unique` on `pages`(`slug`);
+CREATE INDEX IF NOT EXISTS `pages_slug_index` on `pages`(`slug`);
+CREATE INDEX IF NOT EXISTS `pages_status_index` on `pages`(`status`);
+CREATE TABLE IF NOT EXISTS "users"(
   `id` char(36) NOT NULL,
   `name` varchar(255) NOT NULL,
   `email` varchar(254) NULL,
@@ -72,11 +66,11 @@ CREATE TABLE "users"(
   `phone` varchar(255) null,
   PRIMARY KEY(`id`)
 );
-CREATE UNIQUE INDEX `users_email_unique` on `users`(`email`);
-CREATE UNIQUE INDEX `users_github_username_unique` on `users`(
+CREATE UNIQUE INDEX IF NOT EXISTS `users_email_unique` on `users`(`email`);
+CREATE UNIQUE INDEX IF NOT EXISTS `users_github_username_unique` on `users`(
   `github_username`
 );
-CREATE TABLE `rsvps`(
+CREATE TABLE IF NOT EXISTS `rsvps`(
   `id` char(36),
   `user_id` char(36) not null,
   `event_id` char(36) not null,
@@ -88,28 +82,28 @@ CREATE TABLE `rsvps`(
   foreign key(`event_id`) references `events`(`id`) on delete CASCADE,
   primary key(`id`)
 );
-CREATE UNIQUE INDEX `rsvps_user_id_event_id_unique` on `rsvps`(
+CREATE UNIQUE INDEX IF NOT EXISTS `rsvps_user_id_event_id_unique` on `rsvps`(
   `user_id`,
   `event_id`
 );
-CREATE UNIQUE INDEX `users_google_id_unique` on `users`(`google_id`);
-CREATE TABLE `permissions`(
+CREATE UNIQUE INDEX IF NOT EXISTS `users_google_id_unique` on `users`(`google_id`);
+CREATE TABLE IF NOT EXISTS `permissions`(
   `id` integer not null primary key autoincrement,
   `name` varchar(255) not null,
   `description` varchar(255) null,
   `created_at` datetime not null,
   `updated_at` datetime null
 );
-CREATE UNIQUE INDEX `permissions_name_unique` on `permissions`(`name`);
-CREATE TABLE `roles`(
+CREATE UNIQUE INDEX IF NOT EXISTS `permissions_name_unique` on `permissions`(`name`);
+CREATE TABLE IF NOT EXISTS `roles`(
   `id` integer not null primary key autoincrement,
   `name` varchar(255) not null,
   `description` varchar(255) null,
   `created_at` datetime not null,
   `updated_at` datetime null
 );
-CREATE UNIQUE INDEX `roles_name_unique` on `roles`(`name`);
-CREATE TABLE `role_permissions`(
+CREATE UNIQUE INDEX IF NOT EXISTS `roles_name_unique` on `roles`(`name`);
+CREATE TABLE IF NOT EXISTS `role_permissions`(
   `id` integer not null primary key autoincrement,
   `role_id` integer not null,
   `permission_id` integer not null,
@@ -117,11 +111,11 @@ CREATE TABLE `role_permissions`(
   foreign key(`role_id`) references `roles`(`id`) on delete CASCADE,
   foreign key(`permission_id`) references `permissions`(`id`) on delete CASCADE
 );
-CREATE UNIQUE INDEX `role_permissions_role_id_permission_id_unique` on `role_permissions`(
+CREATE UNIQUE INDEX IF NOT EXISTS `role_permissions_role_id_permission_id_unique` on `role_permissions`(
   `role_id`,
   `permission_id`
 );
-CREATE TABLE `user_roles`(
+CREATE TABLE IF NOT EXISTS `user_roles`(
   `id` integer not null primary key autoincrement,
   `user_id` char(36) not null,
   `role_id` integer not null,
@@ -129,11 +123,11 @@ CREATE TABLE `user_roles`(
   foreign key(`user_id`) references `users`(`id`) on delete CASCADE,
   foreign key(`role_id`) references `roles`(`id`) on delete CASCADE
 );
-CREATE UNIQUE INDEX `user_roles_user_id_role_id_unique` on `user_roles`(
+CREATE UNIQUE INDEX IF NOT EXISTS `user_roles_user_id_role_id_unique` on `user_roles`(
   `user_id`,
   `role_id`
 );
-CREATE TABLE "sponsors"(
+CREATE TABLE IF NOT EXISTS "sponsors"(
   `id` char(36) NOT NULL,
   `name` varchar(255) NOT NULL,
   `website` varchar(255) NULL,
@@ -147,9 +141,9 @@ CREATE TABLE "sponsors"(
   `logo_bg` varchar(255) NULL DEFAULT null,
   PRIMARY KEY(`id`)
 );
-CREATE INDEX `sponsors_name_index` on `sponsors`(`name`);
-CREATE INDEX `sponsors_status_index` on `sponsors`(`status`);
-CREATE TABLE "events"(
+CREATE INDEX IF NOT EXISTS `sponsors_name_index` on `sponsors`(`name`);
+CREATE INDEX IF NOT EXISTS `sponsors_status_index` on `sponsors`(`status`);
+CREATE TABLE IF NOT EXISTS "events"(
   `id` char(36) NOT NULL,
   `title` varchar(255) NOT NULL,
   `description` text NULL,
@@ -173,11 +167,11 @@ CREATE TABLE "events"(
   `slug` varchar(255) NOT NULL,
   PRIMARY KEY(`id`)
 );
-CREATE INDEX `events_event_date_index` on `events`(`event_date`);
-CREATE INDEX `events_status_index` on `events`(`status`);
-CREATE INDEX `events_title_index` on `events`(`title`);
-CREATE UNIQUE INDEX `events_slug_unique` on `events`(`slug`);
-CREATE TABLE "sessions"(
+CREATE INDEX IF NOT EXISTS `events_event_date_index` on `events`(`event_date`);
+CREATE INDEX IF NOT EXISTS `events_status_index` on `events`(`status`);
+CREATE INDEX IF NOT EXISTS `events_title_index` on `events`(`title`);
+CREATE UNIQUE INDEX IF NOT EXISTS `events_slug_unique` on `events`(`slug`);
+CREATE TABLE IF NOT EXISTS "sessions"(
   `id` char(36) NOT NULL,
   `event_id` char(36) NOT NULL,
   `title` varchar(255) NOT NULL,
@@ -192,5 +186,5 @@ CREATE TABLE "sessions"(
   PRIMARY KEY(`id`),
   FOREIGN KEY(`sponsor_id`) REFERENCES `sponsors`(`id`) ON DELETE SET NULL
 );
-CREATE INDEX `sessions_event_id_index` on `sessions`(`event_id`);
+CREATE INDEX IF NOT EXISTS `sessions_event_id_index` on `sessions`(`event_id`);
 

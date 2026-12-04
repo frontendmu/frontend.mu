@@ -17,8 +17,8 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",
 			"FEATURE_STORE":        "memory",
-			// Each client gets an in-memory SQLite database built from
-			// database/schema/default-schema.sql, the Adonis schema.
+			// Each client gets an in-memory SQLite database that the
+			// migrations (the adopted Adonis schema) build.
 			"DATABASE_URL":      "sqlite:storage/database.sqlite",
 			"INERTIA_SSR":       "false",
 			"MAIL_MAILER":       "log",
