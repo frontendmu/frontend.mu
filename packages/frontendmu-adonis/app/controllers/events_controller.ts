@@ -28,7 +28,8 @@ export default class EventsController {
       .preload('photos', (query) => {
         // groupLimit keeps one photo per event (the lowest `order`) so we
         // hydrate a cover thumbnail without fetching the full album for every card.
-        query.orderBy('order', 'asc').groupLimit(1)
+        // groupOrderBy, not orderBy: groupLimit ranks rows by id unless told otherwise.
+        query.groupOrderBy('order', 'asc').groupLimit(1)
       })
 
     // A past meetup with no attendees and no sessions never happened, so hide it from the listing as it has no relevance.
