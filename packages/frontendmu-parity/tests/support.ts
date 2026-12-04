@@ -128,6 +128,33 @@ export async function apiFetch(
   return { status: response.status(), body }
 }
 
+/**
+ * Submits a form the way Inertia's useForm does: JSON, or multipart when the
+ * form holds files (forceFormData). Returns the status and the redirect
+ * target, which is all an Inertia visit gets back.
+ */
+export async function inertiaSubmit(
+  api: APIRequestContext,
+  method: 'POST' | 'PUT' | 'DELETE',
+  url: string,
+  data?: Record<string, unknown>,
+  options: { multipart?: Record<string, string | { name: string; mimeType: string; buffer: Buffer }> } = {}
+) {
+  const headers = {
+    'X-Inertia': 'true',
+    'X-Inertia-Version': '1',
+    'X-Requested-With': 'XMLHttpRequest',
+    'X-XSRF-TOKEN': await xsrfToken(api),
+  }
+  const response = await api.fetch(url, {
+    method,
+    headers,
+    ...(options.multipart ? { multipart: options.multipart } : { data }),
+  })
+  const location = response.headers().location
+  return { status: response.status(), location: location ? new URL(location, 'http://x').pathname : undefined }
+}
+
 /** Logs the browser in through the login form. */
 export async function uiLogin(page: Page, credentials: Credentials) {
   await page.goto('/login')

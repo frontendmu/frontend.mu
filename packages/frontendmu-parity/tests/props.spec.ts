@@ -5,7 +5,7 @@
  */
 import type { APIRequestContext } from '@playwright/test'
 import { ADMIN, MEMBER_WITH_PHONE, UPCOMING_EVENT } from '../fixtures.ts'
-import { test, expect, client, apiLogin, readInertiaPage, readHead } from './support.ts'
+import { test, expect, client, apiLogin, readInertiaPage, readHead, prop } from './support.ts'
 import type { Credentials, PublicMeetup } from './support.ts'
 
 const GUEST_PAGES = [
@@ -132,6 +132,51 @@ test.describe('Inertia props and head tags match the reference backend', () => {
   test('pages for an admin', async ({ baseURL, referenceURL }) => {
     const pair = await sides(baseURL!, referenceURL!, ADMIN)
     for (const path of SIGNED_IN_PAGES) await comparePage(path, pair)
+  })
+
+  test('back office pages and JSON', async ({ baseURL, referenceURL }) => {
+    const pair = await sides(baseURL!, referenceURL!, ADMIN)
+    const meetups: PublicMeetup[] = await (await pair[1].api.get('/api/public/v1/meetups')).json()
+    const withSessions = meetups.find((m) => m.speakers.length > 0 && m.sponsors.length > 0)!
+    const sponsorId = withSessions.sponsors[0].id
+    const dashboard = readInertiaPage(await (await pair[1].api.get('/admin')).text())
+    const adminId = prop(dashboard, 'auth.user.id') as string
+    const sessions = await (await pair[1].api.get(`/admin/events/${withSessions.id}/sessions`)).json()
+
+    for (const path of [
+      '/admin',
+      '/admin/events',
+      '/admin/events?status=draft',
+      '/admin/events?status=bogus',
+      '/admin/events/create',
+      `/admin/events/${UPCOMING_EVENT.id}/edit`,
+      `/admin/events/${withSessions.id}/edit`,
+      `/admin/events/${UPCOMING_EVENT.slug}/attendees`,
+      `/admin/events/${withSessions.slug}/attendees`,
+      '/admin/speakers',
+      '/admin/speakers/create',
+      '/admin/sponsors',
+      '/admin/sponsors?status=inactive',
+      '/admin/sponsors/create',
+      `/admin/sponsors/${sponsorId}/edit`,
+      '/admin/users',
+      '/admin/users?role=superadmin',
+      '/admin/users?search=parity',
+      `/admin/users/${adminId}/edit`,
+      `/admin/users/${MEMBER_WITH_PHONE.id}/edit`,
+      `/admin/users/${withSessions.speakers[0].id}/edit`,
+    ]) {
+      await comparePage(path, pair)
+    }
+
+    for (const path of [
+      '/admin/speakers/available',
+      '/admin/sponsors/available',
+      `/admin/events/${withSessions.id}/sessions`,
+      `/admin/sessions/${sessions.sessions[0].id}`,
+    ]) {
+      await compareJson(path, pair)
+    }
   })
 
   test('JSON endpoints', async ({ baseURL, referenceURL }) => {

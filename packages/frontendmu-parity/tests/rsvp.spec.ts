@@ -1,5 +1,15 @@
-import { MEMBER, MEMBER_WITH_PHONE, UPCOMING_EVENT } from '../fixtures.ts'
-import { test, expect, client, apiLogin, apiFetch, currentPage, prop, uiLogin } from './support.ts'
+import { ADMIN, MEMBER, MEMBER_WITH_PHONE, UPCOMING_EVENT } from '../fixtures.ts'
+import {
+  test,
+  expect,
+  client,
+  apiLogin,
+  apiFetch,
+  currentPage,
+  prop,
+  readInertiaPage,
+  uiLogin,
+} from './support.ts'
 
 const RSVP = `/api/events/${UPCOMING_EVENT.id}/rsvp`
 const STATUS = `${RSVP}/status`
@@ -147,5 +157,22 @@ test.describe('RSVP on the meetup page', () => {
     // cancelled RSVP as confirmed without checking seats (current Adonis behaviour).
     await page.getByRole('button', { name: 'Join waitlist' }).first().click()
     await expect(page.getByText('Your RSVP has been reactivated.').first()).toBeVisible()
+  })
+})
+
+test.describe('RSVPs in the back office', () => {
+  test('the attendee roster lists every RSVP with real names', async ({ baseURL }) => {
+    const admin = await client(baseURL!)
+    await apiLogin(admin, ADMIN)
+    const response = await admin.get(`/admin/events/${UPCOMING_EVENT.slug}/attendees`)
+    const roster = readInertiaPage(await response.text())
+    expect(roster.component).toBe('admin/events/attendees')
+    expect(prop(roster, 'counts')).toEqual({ total: 2, confirmed: 2, waitlist: 0, cancelled: 0 })
+    // Both RSVPs land in the same second, so their order is a tie.
+    const attendees = prop(roster, 'attendees') as Array<{ status: string; user: { email: string } }>
+    expect(attendees.map((a) => `${a.status} ${a.user.email}`).sort()).toEqual([
+      `confirmed ${MEMBER.email}`,
+      `confirmed ${MEMBER_WITH_PHONE.email}`,
+    ])
   })
 })
