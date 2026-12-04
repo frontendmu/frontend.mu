@@ -33,3 +33,25 @@ func Can(ctx context.Context, userID, permission string) (bool, error) {
 		WhereEq("permissions.name", permission).
 		Exists(ctx)
 }
+
+// Permissions lists the names of every permission the user's roles grant,
+// with the joins in the order Adonis's User#getAllPermissions uses, so SQLite
+// returns them in the same order.
+func Permissions(ctx context.Context, userID string) ([]string, error) {
+	return db.Table("permissions").
+		Join("role_permissions", "permissions.id", "=", "role_permissions.permission_id").
+		Join("roles", "roles.id", "=", "role_permissions.role_id").
+		Join("user_roles", "roles.id", "=", "user_roles.role_id").
+		WhereEq("user_roles.user_id", userID).
+		Distinct().
+		Pluck[string](ctx, "permissions.name")
+}
+
+// HasRole reports whether the user has the named role.
+func HasRole(ctx context.Context, userID, role string) (bool, error) {
+	return db.Table("user_roles").
+		Join("roles", "roles.id", "=", "user_roles.role_id").
+		WhereEq("user_roles.user_id", userID).
+		WhereEq("roles.name", role).
+		Exists(ctx)
+}

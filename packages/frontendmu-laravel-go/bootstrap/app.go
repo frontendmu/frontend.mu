@@ -16,6 +16,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/media"
 	"app/models"
 	"app/rbac"
 	"app/resources"
@@ -27,6 +28,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Configure: media.ConfigureDisk,
 		Routes: laravel.Routes{
 			Web:    routes.Web,
 			Health: "/up",

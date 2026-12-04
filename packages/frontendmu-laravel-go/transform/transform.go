@@ -328,14 +328,8 @@ func Events(events []models.Event) []Event {
 // NewEventDetail mirrors EventTransformer#detail.
 func NewEventDetail(e *models.Event) EventDetail {
 	photos := make([]Photo, len(e.Photos))
-	for i, p := range e.Photos {
-		photos[i] = Photo{
-			ID:           p.ID,
-			PhotoURL:     p.PhotoURL,
-			ThumbnailURL: Thumbnail(p.PhotoURL, 800),
-			Caption:      p.Caption,
-			Order:        p.Order,
-		}
+	for i := range e.Photos {
+		photos[i] = NewPhoto(&e.Photos[i])
 	}
 	return EventDetail{
 		Event:           NewEvent(e),

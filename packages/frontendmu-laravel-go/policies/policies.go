@@ -24,16 +24,29 @@ func permission(name string) auth.Ability[models.User] {
 	}
 }
 
-// AccessAdmin is the viewAny ability of the event, speaker, sponsor and user policies.
+// AccessAdmin is the viewAny ability of the event, speaker and sponsor policies.
 func AccessAdmin() auth.Ability[models.User] { return permission("access-admin") }
 
 func CreateEvent() auth.Ability[models.User] { return permission("create-event") }
 func EditEvent() auth.Ability[models.User]   { return permission("edit-event") }
 func DeleteEvent() auth.Ability[models.User] { return permission("delete-event") }
 
+func CreateSession() auth.Ability[models.User] { return permission("create-session") }
+func EditSession() auth.Ability[models.User]   { return permission("edit-session") }
+func DeleteSession() auth.Ability[models.User] { return permission("delete-session") }
+
 func CreateSpeaker() auth.Ability[models.User] { return permission("create-speaker") }
 func EditSpeaker() auth.Ability[models.User]   { return permission("edit-speaker") }
 func DeleteSpeaker() auth.Ability[models.User] { return permission("delete-speaker") }
+
+func CreateSponsor() auth.Ability[models.User] { return permission("create-sponsor") }
+func EditSponsor() auth.Ability[models.User]   { return permission("edit-sponsor") }
+func DeleteSponsor() auth.Ability[models.User] { return permission("delete-sponsor") }
+
+func ViewUsers() auth.Ability[models.User]   { return permission("view-users") }
+func EditUser() auth.Ability[models.User]    { return permission("edit-user") }
+func DeleteUser() auth.Ability[models.User]  { return permission("delete-user") }
+func AssignRoles() auth.Ability[models.User] { return permission("assign-roles") }
 
 // RsvpToEvent lets a member RSVP while the meetup accepts RSVPs, hasn't happened
 // (unless FEATURE_RSVP_PAST_EVENTS) and hasn't passed its RSVP closing date.

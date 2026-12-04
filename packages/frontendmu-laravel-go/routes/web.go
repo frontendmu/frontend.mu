@@ -5,6 +5,14 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 
+	"app/handlers/admin"
+	"app/handlers/admin/attendees"
+	adminevents "app/handlers/admin/events"
+	"app/handlers/admin/photos"
+	adminsessions "app/handlers/admin/sessions"
+	adminspeakers "app/handlers/admin/speakers"
+	adminsponsors "app/handlers/admin/sponsors"
+	"app/handlers/admin/users"
 	"app/handlers/googleauth"
 	"app/handlers/home"
 	"app/handlers/meetups"
@@ -65,5 +73,58 @@ func Web(route *routing.Router, cfg *config.Config) {
 	signedIn.Post("/api/events/{eventId}/rsvp", rsvps.Store).Where("eventId", routing.UUID)
 	signedIn.Delete("/api/events/{eventId}/rsvp", rsvps.Destroy).Where("eventId", routing.UUID)
 
+	backOffice(signedIn)
+
 	route.Fallback(pages.NotFound)
+}
+
+// backOffice registers the admin pages and the JSON endpoints behind them.
+// Every handler checks its own permission.
+func backOffice(route *routing.Router) {
+	id := routing.UUID
+
+	route.Get("/admin", admin.Dashboard).Name("admin.dashboard")
+
+	route.Get("/admin/events", adminevents.Index).Name("admin.events.index")
+	route.Get("/admin/events/create", adminevents.Create).Name("admin.events.create")
+	route.Post("/admin/events", adminevents.Store)
+	route.Get("/admin/events/{id}/edit", adminevents.Edit).Where("id", id).Name("admin.events.edit")
+	route.Put("/admin/events/{id}", adminevents.Update).Where("id", id)
+	route.Delete("/admin/events/{id}", adminevents.Destroy).Where("id", id)
+	route.Get("/admin/events/{idOrSlug}/attendees", attendees.Show).Name("admin.events.attendees")
+	route.Get("/admin/sponsors/available", adminevents.AvailableSponsors)
+	route.Post("/admin/events/{id}/sponsors/{sponsorId}", adminevents.AddSponsor).Where("id", id).Where("sponsorId", id)
+	route.Delete("/admin/events/{id}/sponsors/{sponsorId}", adminevents.RemoveSponsor).Where("id", id).Where("sponsorId", id)
+
+	route.Get("/admin/events/{eventId}/sessions", adminsessions.Index).Where("eventId", id)
+	route.Post("/admin/events/{eventId}/sessions", adminsessions.Store).Where("eventId", id)
+	route.Get("/admin/sessions/{id}", adminsessions.Show).Where("id", id)
+	route.Put("/admin/sessions/{id}", adminsessions.Update).Where("id", id)
+	route.Delete("/admin/sessions/{id}", adminsessions.Destroy).Where("id", id)
+	route.Post("/admin/sessions/{id}/speakers/{speakerId}", adminsessions.AddSpeaker).Where("id", id).Where("speakerId", id)
+	route.Delete("/admin/sessions/{id}/speakers/{speakerId}", adminsessions.RemoveSpeaker).Where("id", id).Where("speakerId", id)
+	route.Get("/admin/speakers/available", adminsessions.AvailableSpeakers)
+
+	route.Post("/admin/media/presign-upload", photos.Presign)
+	route.Post("/admin/events/{eventId}/photos", photos.Store).Where("eventId", id)
+	route.Patch("/admin/events/{eventId}/photos/reorder", photos.Reorder).Where("eventId", id)
+	route.Patch("/admin/events/{eventId}/photos/{photoId}", photos.Update).Where("eventId", id).Where("photoId", id)
+	route.Delete("/admin/events/{eventId}/photos/{photoId}", photos.Destroy).Where("eventId", id).Where("photoId", id)
+
+	route.Get("/admin/speakers", adminspeakers.Index).Name("admin.speakers.index")
+	route.Get("/admin/speakers/create", adminspeakers.Create).Name("admin.speakers.create")
+	route.Post("/admin/speakers", adminspeakers.Store)
+	route.Delete("/admin/speakers/{id}", adminspeakers.Destroy).Where("id", id)
+
+	route.Get("/admin/sponsors", adminsponsors.Index).Name("admin.sponsors.index")
+	route.Get("/admin/sponsors/create", adminsponsors.Create).Name("admin.sponsors.create")
+	route.Post("/admin/sponsors", adminsponsors.Store)
+	route.Get("/admin/sponsors/{id}/edit", adminsponsors.Edit).Where("id", id).Name("admin.sponsors.edit")
+	route.Put("/admin/sponsors/{id}", adminsponsors.Update).Where("id", id)
+	route.Delete("/admin/sponsors/{id}", adminsponsors.Destroy).Where("id", id)
+
+	route.Get("/admin/users", users.Index).Name("admin.users.index")
+	route.Get("/admin/users/{id}/edit", users.Edit).Where("id", id).Name("admin.users.edit")
+	route.Put("/admin/users/{id}", users.Update).Where("id", id)
+	route.Delete("/admin/users/{id}", users.Destroy).Where("id", id)
 }
