@@ -20,6 +20,12 @@ const PNG = Buffer.from(
   'base64'
 )
 
+// Where uploads are served from: the local /uploads disk, or with
+// PARITY_STORAGE_URL (Go target only, see targets.ts) an S3-compatible bucket
+// such as R2 or MinIO behind that public URL.
+const STORAGE_URL = process.env.PARITY_STORAGE_URL ?? '/uploads'
+const escaped = STORAGE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 test.describe.configure({ mode: 'serial' })
 
 async function admin(baseURL: string): Promise<APIRequestContext> {
@@ -226,7 +232,8 @@ test.describe('meetups', () => {
         contentType: 'image/png',
         contentLength: PNG.length,
       })
-      expect(presigned.body.transport).toBe('local')
+      expect(presigned.body.transport).toBe(STORAGE_URL === '/uploads' ? 'local' : 'r2')
+      expect(presigned.body.publicUrl).toBe(`${STORAGE_URL}/${presigned.body.key}`)
       expect(presigned.body.key).toMatch(new RegExp(`^events/${eventId}/${UUID.source}\\.png$`))
 
       // Follow the upload instructions as admin/events/edit.vue does: a multipart
@@ -266,12 +273,14 @@ test.describe('meetups', () => {
     const edit = await page(api, `/admin/events/${eventId}/edit`)
     expect((prop(edit, 'event.photos') as Array<{ id: string }>).map((p) => p.id)).toEqual([ids[1], ids[0]])
 
+    const urls = (prop(edit, 'event.photos') as Array<{ photoUrl: string }>).map((p) => p.photoUrl)
     for (const id of ids) {
       expect(await apiFetch(api, 'DELETE', `/admin/events/${eventId}/photos/${id}`)).toEqual({
         status: 200,
         body: { ok: true },
       })
     }
+    for (const url of urls) expect((await api.get(url)).status(), url).toBe(404)
   })
 
   test('an admin deletes the meetup', async ({ baseURL }) => {
@@ -335,7 +344,7 @@ test.describe('sponsors', () => {
       status: 'inactive',
     })
     const logomark = prop(shown, 'sponsor.logomarkUrl') as string
-    expect(logomark).toMatch(new RegExp(`^/uploads/sponsors/${UUID.source}\\.png$`))
+    expect(logomark).toMatch(new RegExp(`^${escaped}/sponsors/${UUID.source}\\.png$`))
     expect((await api.get(logomark)).status()).toBe(200)
 
     const inactive = await page(api, '/admin/sponsors?status=inactive')
@@ -344,6 +353,7 @@ test.describe('sponsors', () => {
     const removed = await inertiaSubmit(api, 'DELETE', `/admin/sponsors/${id}`)
     expect(removed.location).toBe('/admin/sponsors')
     expect((await api.get(`/sponsor/${id}`)).status()).toBe(404)
+    expect((await api.get(logomark)).status(), 'the stored logo is deleted').toBe(404)
   })
 })
 

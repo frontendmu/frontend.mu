@@ -64,7 +64,9 @@ export function target(name: TargetName): Target {
     baseURL,
     database,
     cwd: GO_DIR,
-    command: `${prepare} && npm run build && go build -o tmp/parity-server . && ./tmp/parity-server`,
+    // `migrate` adopts the Lucid-migrated copy with the baseline migration, as
+    // the first deploy of the Go backend will.
+    command: `${prepare} && npm run build && go build -o tmp/parity-server . && ./tmp/parity-server migrate --force && ./tmp/parity-server`,
     env: {
       TZ: 'UTC',
       APP_ENV: 'local',
@@ -80,6 +82,20 @@ export function target(name: TargetName): Target {
       LOG_LEVEL: 'warn',
       FEATURE_RSVP_PAST_EVENTS: 'false',
       ...GOOGLE,
+      ...bucket(),
     },
   }
+}
+
+/**
+ * PARITY_STORAGE_URL switches the Go target's uploads to an S3-compatible bucket
+ * (R2, or MinIO locally) that serves its files publicly from that URL. The
+ * R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY variables
+ * pass through.
+ */
+function bucket(): Record<string, string> {
+  const url = process.env.PARITY_STORAGE_URL
+  if (!url) return {}
+  const names = ['R2_ENDPOINT', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const
+  return { DRIVE_DISK: 'r2', CDN_BASE_URL: url, ...Object.fromEntries(names.map((n) => [n, process.env[n] ?? ''])) }
 }

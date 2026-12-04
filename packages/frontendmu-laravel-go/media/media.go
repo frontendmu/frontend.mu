@@ -21,7 +21,10 @@ func ConfigureDisk(cfg *config.Config, env *config.Env) {
 			Bucket:   env.Require("R2_BUCKET"),
 			Region:   "auto",
 			Endpoint: env.Require("R2_ENDPOINT"),
-			URL:      env.Require("CDN_BASE_URL"),
+			// R2 takes both URL styles; path-style also works against MinIO,
+			// which the parity suite's storage check can run on.
+			PathStyle: true,
+			URL:       env.Require("CDN_BASE_URL"),
 			Credentials: config.AWSCredentials{
 				AccessKeyID:     env.Require("R2_ACCESS_KEY_ID"),
 				SecretAccessKey: env.Require("R2_SECRET_ACCESS_KEY"),

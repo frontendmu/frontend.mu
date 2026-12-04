@@ -1,7 +1,8 @@
 /**
  * Builds a fresh database for one parity run:
  *   1. copy the committed seed (packages/frontendmu-adonis/database/db.local.sqlite3),
- *   2. apply pending Lucid migrations (Adonis owns the schema while both apps run),
+ *   2. apply pending Lucid migrations (the Go target then adopts the result with its
+ *      baseline migration, as a deploy over the Adonis database does),
  *   3. insert the fixtures from ../fixtures.ts.
  *
  * Usage: node scripts/prepare-db.ts <absolute path of the database to create>
