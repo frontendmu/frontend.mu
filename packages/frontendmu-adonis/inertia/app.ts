@@ -5,7 +5,6 @@ import './css/app.css'
 import { createApp, h } from 'vue'
 import type { DefineComponent } from 'vue'
 import { createInertiaApp } from '@inertiajs/vue3'
-import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import DefaultLayout from '~/layouts/DefaultLayout.vue'
 
 createInertiaApp({
@@ -22,11 +21,13 @@ createInertiaApp({
     return `${trimmed} · coders.mu`
   },
 
+  // Plain import.meta.glob lookup (no backend helper) so the Laravel Go app can
+  // build this same entry.
   resolve: async (name: string) => {
-    const page = await resolvePageComponent(
-      `./pages/${name}.vue`,
-      import.meta.glob<DefineComponent>('./pages/**/*.vue')
-    )
+    const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue')
+    const load = pages[`./pages/${name}.vue`]
+    if (!load) throw new Error(`Page not found: ./pages/${name}.vue`)
+    const page = await load()
     page.default.layout = page.default.layout || DefaultLayout
     return page
   },
