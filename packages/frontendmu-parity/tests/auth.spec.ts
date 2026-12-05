@@ -1,6 +1,8 @@
 import { MEMBER } from '../fixtures.ts'
 import { test, expect, client, currentPage, prop, uiLogin, xsrfToken } from './support.ts'
 
+const GO = process.env.PARITY_TARGET === 'go'
+
 test.describe('session login', () => {
   test('wrong credentials show an error on the login page', async ({ page }) => {
     await page.goto('/login')
@@ -43,14 +45,15 @@ test.describe('session login', () => {
     await expect(page).toHaveURL(new URL('/', baseURL).href)
   })
 
-  test('a guest sent to /login from /profile lands on the home page', async ({ page, baseURL }) => {
-    // Adonis's auth middleware does not remember the intended URL, so login goes home.
+  test('a guest sent to /login from /profile lands where the backend sends them', async ({ page, baseURL }) => {
+    // Adonis's auth middleware doesn't remember the intended URL, so login goes
+    // home; Laravel Go returns to /profile (and to a verification link).
     await page.goto('/profile')
     await expect(page).toHaveURL(/\/login$/)
     await page.locator('input[name="email"]').fill(MEMBER.email)
     await page.locator('input[name="password"]').fill(MEMBER.password)
     await page.locator('form[action="/login"] button[type="submit"]').click()
-    await expect(page).toHaveURL(new URL('/', baseURL).href)
+    await expect(page).toHaveURL(new URL(GO ? '/profile' : '/', baseURL).href)
   })
 })
 

@@ -19,4 +19,5 @@ var All = []db.Migration{
 	{Name: "2026_12_05_000003_create_events_table", Run: createEventsTable},
 	{Name: "2026_12_05_000004_create_event_sessions_table", Run: createEventSessionsTable},
 	{Name: "2026_12_05_000005_create_rsvps_table", Run: createRsvpsTable},
+	{Name: "2026_12_06_000001_mark_existing_members_verified", Run: markExistingMembersVerified},
 }

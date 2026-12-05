@@ -27,7 +27,8 @@ func TestImportedScryptHashesLogInAndBecomeBcrypt(t *testing.T) {
 	client.Post("/login", url.Values{"email": {email}, "password": {"wrong-password"}}).AssertInvalidMessage("login", "Invalid credentials")
 	client.Get("/profile").AssertRedirect("/login")
 
-	client.Post("/login", url.Values{"email": {email}, "password": {"password1234"}}).AssertRedirect("/")
+	// Back to /profile, which sent the guest to log in.
+	client.Post("/login", url.Values{"email": {email}, "password": {"password1234"}}).AssertRedirect("/profile")
 	client.Get("/profile").AssertOK()
 
 	upgraded, err := model.Find[models.User](client.Context(), user.ID)

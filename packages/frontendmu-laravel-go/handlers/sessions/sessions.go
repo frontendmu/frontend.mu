@@ -82,7 +82,11 @@ func Store(r *web.Request) *web.Response {
 	if err := auth.Login(r, &user, false); err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(SafeReturnURL(form.Next, "/"))
+	if next := SafeReturnURL(form.Next, ""); next != "" {
+		return web.Redirect(next)
+	}
+	// Back to the page that sent them to log in, such as a verification link.
+	return auth.RedirectIntended("/")
 }
 
 func Destroy(r *web.Request) *web.Response {
