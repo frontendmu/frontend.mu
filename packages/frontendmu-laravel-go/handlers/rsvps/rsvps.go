@@ -68,7 +68,7 @@ func Store(r *web.Request) *web.Response {
 	} else if !allowed {
 		return message(http.StatusForbidden, "This event is not accepting RSVPs at this time.")
 	}
-	if user.EmailVerifiedAt == nil && services.SendsMail(config.From(r)) {
+	if user.AwaitsVerification() && services.SendsMail(config.From(r)) {
 		return web.JSON(map[string]string{
 			"code":    "EMAIL_UNVERIFIED",
 			"message": "Please verify your email address before you RSVP. Check your inbox for the link.",

@@ -90,10 +90,11 @@ func ResetPassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// The link reached the inbox, which proves the address.
+	// The link reached the inbox, which proves the address. The new password
+	// is saved already, so a failure here doesn't undo the reset.
 	if user.EmailVerifiedAt == nil {
 		if err := model.Update(r, user, db.Values{"email_verified_at": date.Now(r)}); err != nil {
-			return web.Fail(err)
+			r.Report(err)
 		}
 	}
 	return web.RedirectRoute("login").With("success", "Your password has been reset. Sign in with it.")

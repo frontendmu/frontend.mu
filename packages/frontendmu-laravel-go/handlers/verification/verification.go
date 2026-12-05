@@ -16,7 +16,7 @@ import (
 
 func Notice(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.EmailVerifiedAt != nil {
+	if !user.AwaitsVerification() {
 		return auth.RedirectIntended("/")
 	}
 	seo.Set(r, seo.Input{Title: "Verify your email", Noindex: new(true)})
@@ -25,7 +25,7 @@ func Notice(r *web.Request) *web.Response {
 
 func Resend(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.EmailVerifiedAt != nil {
+	if !user.AwaitsVerification() {
 		return auth.RedirectIntended("/")
 	}
 	if err := auth.SendVerificationLink(r, user); err != nil {

@@ -137,6 +137,8 @@ async function submitRsvp(phone?: string) {
 
     rsvpNeedsVerification.value = data.code === 'EMAIL_UNVERIFIED'
     rsvpError.value = data.message || 'Failed to RSVP'
+    // The message and its link sit in the sidebar, behind the phone dialog.
+    if (rsvpNeedsVerification.value) showPhoneModal.value = false
   } catch (error) {
     rsvpError.value = 'An error occurred. Please try again.'
   } finally {

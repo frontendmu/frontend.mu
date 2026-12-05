@@ -51,6 +51,23 @@ func TestNewMembersVerifyTheirEmailBeforeTheyRsvp(t *testing.T) {
 		AssertJSONPath("rsvp.status", "confirmed")
 }
 
+func TestAVerificationLinkOpenedLoggedOutResumesAfterLogin(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	client.Post("/register", newcomer)
+	client.Post("/logout", nil)
+	link, err := url.Parse(emails.Queued[auth.VerificationEmail]()[0].Mailable.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.Get(link.RequestURI()).AssertRedirect("/login")
+	client.Post("/login", url.Values{"email": {"newcomer@example.test"}, "password": {"newcomer-pass-1"}}).
+		AssertRedirect(link.RequestURI())
+	client.Get(link.RequestURI()).AssertRedirect("/")
+	client.Get("/").AssertProp("auth.user.mustVerifyEmail", false)
+}
+
 func TestATamperedVerificationLinkLeadsBackToTheNotice(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
