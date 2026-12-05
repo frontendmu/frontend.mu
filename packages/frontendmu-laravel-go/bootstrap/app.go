@@ -103,7 +103,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"auth": inertia.Always(map[string]any{
 			"isAuthenticated": user != nil,
 			"user":            user,
-			"providers":       map[string]bool{"google": settings.GoogleLogin},
+			"providers":       map[string]bool{"google": settings.GoogleLogin, "passwordReset": services.PasswordResets(config.From(r))},
 			"csrfToken":       session.Token(),
 		}),
 		"featureFlags": map[string]bool{"rsvpPastEvents": settings.RsvpPastEvents},

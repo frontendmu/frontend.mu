@@ -12,11 +12,11 @@ export interface SharedProps extends Record<string, unknown> {
         id: number
         name: string
       }>
-      role: string
       hasPhone: boolean
     } | null
     providers: {
       google: boolean
+      passwordReset: boolean
     }
     csrfToken: string
   }

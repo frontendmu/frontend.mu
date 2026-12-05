@@ -113,6 +113,7 @@ const registerHref = computed(() =>
                 Password
               </label>
               <Link
+                v-if="$page.props.auth.providers.passwordReset"
                 href="/forgot-password"
                 class="text-sm text-verse-500 hover:text-verse-600 dark:text-verse-400 dark:hover:text-verse-300"
               >

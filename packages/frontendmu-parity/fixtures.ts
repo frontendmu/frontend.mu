@@ -4,7 +4,9 @@
  */
 
 export const ADMIN = {
-  // Seeded superadmin in packages/frontendmu-adonis/database/db.local.sqlite3.
+  // Seeded superadmin in packages/frontendmu-adonis/database/db.local.sqlite3;
+  // scripts/prepare-db.ts adds it, with this id, to seeds that lack it.
+  id: '0f9a3b1e-7c2d-4e5f-9a8b-1c2d3e4f5a6b',
   email: 'rajnikant@super.com',
   password: 'password1234',
 }

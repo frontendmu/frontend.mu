@@ -31,31 +31,32 @@ Set `PARITY_STORAGE_URL` (plus `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `
 
 ## Accounts
 
-Imported passwords keep their Adonis scrypt hashes; each becomes bcrypt at its owner's next login. Anyone who forgot their password, or never had one, uses "Forgot password?" on the login page: `/forgot-password` emails a reset link (through Resend, by the `worker` service) that sets a new password. Google sign-in links an existing account by email as before.
+Imported passwords keep their Adonis scrypt hashes; each becomes bcrypt at its owner's next login. Anyone who forgot their password, or never had one, uses "Forgot password?" on the login page: `/forgot-password` emails a reset link (through Resend, by the `worker` service) that sets a new password. In production the reset pages and link appear only once `MAIL_MAILER` sends real mail (not `log`). Google sign-in links an existing account by email as before.
 
 ## Deploy
 
-`Dockerfile` builds a 40 MB image (build context: this package). `docker-compose.yml` runs it behind Caddy with a `worker` for queued mail, keeping the database in `./data` (`/app/data/coders.sqlite3`). Production `.env`, next to the compose file:
+`Dockerfile` builds a 40 MB image (build context: this package). `docker-compose.yml` runs it behind Caddy with a `worker` for queued mail, keeping the database in `./data` (`/app/data/coders.sqlite3`, ignored by git). The server's `.env`, next to the compose file and never committed:
 
 | Variable | Value |
 |---|---|
 | `APP_KEY` | new, from `key:generate --show` (Adonis keys aren't Laravel keys, so everyone signs in again once) |
-| `APP_URL` | `https://coders.mu` |
+| `APP_URL`, `DOMAIN` | `https://coders.mu`, `coders.mu` (Caddy's site address) |
 | `DRIVE_DISK`, `R2_*`, `CDN_BASE_URL` | as in the Adonis `.env`: same buckets, so stored photo and logo URLs keep working |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | as in the Adonis `.env` (same callback path) |
-| `MAIL_MAILER`, `RESEND_API_KEY` | `resend` and a key for a domain verified in Resend |
-| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | an address on that domain, `coders.mu` |
-| `ADONIS_DATABASE_URL` | `sqlite:///app/data/adonis.sqlite3`, for the import |
+| `MAIL_MAILER`, `RESEND_API_KEY` | `log` until a sending domain is set up; then `resend` and its key |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | an address on the sending domain, `coders.mu` |
+
+Releasing to the `production` branch runs `.github/workflows/deploy-laravel-go.yml`: it pushes `ghcr.io/frontendmu/frontend.mu/laravel-go:latest` (and `:<sha>`), then runs `deploy.sh` on the server, which backs up the database to `data/backups` (`db:backup`, ten kept), migrates it and restarts the stack.
 
 ## Switching over
 
-The two apps never run at the same time.
+The two apps never run at the same time. Once the image is on GHCR and `.env` is in place, on the server:
 
-1. Build and push the image (`ghcr.io/frontendmu/frontend.mu/laravel-go`).
-2. `docker compose -f ../frontendmu-adonis/docker-compose.yml down` (Adonis closes its database cleanly).
-3. `mkdir -p data && cp ../frontendmu-adonis/tmp/db.production.sqlite3 data/adonis.sqlite3`
-4. `docker compose run --rm app migrate --force`
-5. `docker compose run --rm app adonis:import` (prints the row counts it copied)
-6. `DOMAIN=coders.mu docker compose up -d`
+```sh
+cd /root/frontend.mu && git pull
+packages/frontendmu-laravel-go/switch-over.sh
+```
 
-To go back, stop this stack and start the Adonis one: its database is untouched, though anything changed here after the switch stays here.
+It stops the Adonis stack, copies its database to `data/` (a timestamped copy and `adonis.sqlite3`), migrates a new database, runs `adonis:import`, carries Caddy's TLS certificates over and starts this stack. If any step fails, or `/up` doesn't answer within a minute, it deletes the new database and starts Adonis again. The Adonis deploy workflow only runs by hand from now on.
+
+To go back: `docker compose down`, then `docker compose -f ../frontendmu-adonis/docker-compose.yml up -d`. The Adonis database is untouched, so anything changed here after the switch stays here.

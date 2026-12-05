@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -81,7 +82,10 @@ func Callback(r *web.Request) *web.Response {
 		return backToLogin("An account with this email already exists. Please log in with your password first, then link your Google account from your profile.")
 	}
 	if errors.Is(err, errUnprovenEmail) {
-		return backToLogin("An account with this email already exists. Use “Forgot password” to claim it with a link sent to that address.")
+		if services.PasswordResets(config.From(r)) {
+			return backToLogin("An account with this email already exists. Use “Forgot password” to claim it with a link sent to that address.")
+		}
+		return backToLogin("An account with this email already exists. Ask an organizer to link it to your Google account.")
 	}
 	if err != nil {
 		return web.Fail(err)

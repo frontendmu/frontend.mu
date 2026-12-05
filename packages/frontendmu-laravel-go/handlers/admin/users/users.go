@@ -35,7 +35,9 @@ func Index(r *web.Request) *web.Response {
 	}
 	search := r.URL.Query().Get("search")
 
-	query := model.Query[models.User]().With("roles").OrderByDesc("created_at")
+	query := model.Query[models.User]().
+		WithQuery("roles", func(q *model.Builder[models.Role]) *model.Builder[models.Role] { return q.OrderBy("roles.id") }).
+		OrderByDesc("created_at")
 	if roleFilter != "all" {
 		query = query.WhereRelationEq("roles", "name", roleFilter)
 	}

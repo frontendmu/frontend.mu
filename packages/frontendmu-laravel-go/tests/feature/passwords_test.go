@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
@@ -78,4 +79,15 @@ func TestPasswordReset(t *testing.T) {
 	client.Post("/login", url.Values{"email": {email}, "password": {"password1234"}}).AssertInvalidMessage("login", "Invalid credentials")
 	client.Post("/login", url.Values{"email": {email}, "password": {"brand-new-pass-1"}}).AssertRedirect("/")
 	client.Get("/forgot-password").AssertRedirect("/")
+}
+
+// Production offers resets only once mail really goes out.
+func TestPasswordResetsWaitForRealMailInProduction(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_URL": "http://example.com", "MAIL_MAILER": "log"}))
+	client.Get("/forgot-password").AssertNotFound()
+	client.Get("/login").AssertProp("auth.providers.passwordReset", false)
+
+	client = tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_URL": "http://example.com", "MAIL_MAILER": "resend", "RESEND_API_KEY": "re_test"}))
+	client.Get("/forgot-password").AssertOK()
+	client.Get("/login").AssertProp("auth.providers.passwordReset", true)
 }

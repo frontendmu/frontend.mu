@@ -26,6 +26,13 @@ func New(env *config.Env, app *laravel.App) Services {
 	}
 }
 
+// PasswordResets reports whether the app offers password resets: outside
+// production always, and in production once MAIL_MAILER sends real mail
+// rather than writing it to the log.
+func PasswordResets(cfg *config.Config) bool {
+	return cfg.App.Env != config.Production || cfg.Mail.Mailer != "log"
+}
+
 func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
 }

@@ -59,22 +59,41 @@ function normalize(value: unknown, origin: string): unknown {
  * Props where Laravel Go deliberately differs from Adonis because it fixes an
  * Adonis bug; both sides drop them before comparing.
  */
-const INTENDED_DIFFERENCES: Record<string, string[]> = {
+const INTENDED_DIFFERENCES: Array<[RegExp, string]> = [
   // Every page: users' roles come from the roles table; the legacy users.role
   // column is gone.
-  '*': ['auth.user.role'],
+  [/^/, 'auth.user.role'],
+  // Every page: whether the login page offers password resets (Adonis has none).
+  [/^/, 'auth.providers.passwordReset'],
   // Adonis adds up the role counts; Laravel Go counts the users.
-  '/admin/users': ['counts.all'],
-}
+  [/^\/admin\/users$/, 'counts.all'],
+  // The public RSVP timeline opens on a whole day, so it doesn't reveal when
+  // the first member RSVPed.
+  [/^\/meetup\//, 'timeline.rsvpOpenAt'],
+]
 
 /**
- * Lists Adonis leaves in database order, where two sessions of one meetup tie;
- * Laravel Go orders them by agenda. Both sides sort these by id.
+ * Lists Adonis leaves in database order: two sessions of one meetup, or a
+ * user's roles, in whatever order the rows come. Laravel Go orders sessions by
+ * agenda and roles by id. Both sides sort these by id (`*` walks an array).
  */
 const ANY_ORDER: Array<[RegExp, string]> = [
   [/^\/speaker\//, 'sessions'],
   [/^\/admin\/users\/[^/]+\/edit$/, 'user.sessions'],
+  [/^\/admin\/users\/[^/]+\/edit$/, 'user.roles'],
+  [/^\/admin\/users$/, 'users.*.roles'],
 ]
+
+function sortById(value: unknown, keys: string[]): void {
+  const [key, ...rest] = keys
+  if (key === undefined) {
+    if (Array.isArray(value)) value.sort((a, b) => String(a.id).localeCompare(String(b.id)))
+  } else if (key === '*') {
+    if (Array.isArray(value)) for (const item of value) sortById(item, rest)
+  } else if (value !== null && typeof value === 'object') {
+    sortById((value as Record<string, unknown>)[key], rest)
+  }
+}
 
 type Side = { api: APIRequestContext; origin: string }
 
@@ -103,7 +122,8 @@ async function comparePage(path: string, [subject, reference]: [Side, Side]) {
     const { component, url, props } = readInertiaPage(html)
     const { head: _head, ...rest } = props
     const pathname = new URL(path, 'http://x').pathname
-    for (const dotted of [...INTENDED_DIFFERENCES['*'], ...(INTENDED_DIFFERENCES[pathname] ?? [])]) {
+    for (const [pattern, dotted] of INTENDED_DIFFERENCES) {
+      if (!pattern.test(pathname)) continue
       const keys = dotted.split('.')
       const parent = keys
         .slice(0, -1)
@@ -111,8 +131,7 @@ async function comparePage(path: string, [subject, reference]: [Side, Side]) {
       if (parent) delete parent[keys.at(-1)!]
     }
     for (const [pattern, dotted] of ANY_ORDER) {
-      const list = pattern.test(pathname) ? prop({ component, url, props: rest }, dotted) : undefined
-      if (Array.isArray(list)) list.sort((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id))
+      if (pattern.test(pathname)) sortById(rest, dotted.split('.'))
     }
     return { component, url, props: rest }
   }

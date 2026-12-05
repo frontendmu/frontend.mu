@@ -29,6 +29,7 @@ import (
 	"app/handlers/speakers"
 	"app/handlers/sponsors"
 	"app/handlers/team"
+	"app/services"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -69,12 +70,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/auth/google", googleauth.Redirect)
 	route.Get("/auth/google/callback", googleauth.Callback)
 
-	guests := route.Middleware(auth.RedirectIfAuthenticated{})
-	resets := guests.Middleware(middleware.Throttle{Limit: rate.PerHour(20), Bucket: "password-reset"})
-	guests.Get("/forgot-password", passwordresets.ShowForgotPassword).Name("password.request")
-	resets.Post("/forgot-password", passwordresets.SendResetLink).Name("password.email")
-	guests.Get("/reset-password/{token}", passwordresets.ShowResetPassword).Name("password.reset")
-	resets.Post("/reset-password", passwordresets.ResetPassword).Name("password.update")
+	if services.PasswordResets(cfg) {
+		guests := route.Middleware(auth.RedirectIfAuthenticated{})
+		resets := guests.Middleware(middleware.Throttle{Limit: rate.PerHour(20), Bucket: "password-reset"})
+		guests.Get("/forgot-password", passwordresets.ShowForgotPassword).Name("password.request")
+		resets.Post("/forgot-password", passwordresets.SendResetLink).Name("password.email")
+		guests.Get("/reset-password/{token}", passwordresets.ShowResetPassword).Name("password.reset")
+		resets.Post("/reset-password", passwordresets.ResetPassword).Name("password.update")
+	}
 
 	signedIn := route.Middleware(auth.Authenticate{})
 	signedIn.Get("/profile", profile.Show).Name("profile.show")
