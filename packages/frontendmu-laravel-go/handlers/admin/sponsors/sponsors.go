@@ -78,29 +78,55 @@ func (f *SponsorForm) Rules() validation.Rules {
 	)
 }
 
-// logo works out a logo's new URL: an uploaded file wins, then a typed URL,
-// then the current one. A logo this app stored is deleted once replaced; the
-// new file is written first so a storage error never leaves no logo at all.
-func logo(ctx context.Context, upload *web.Upload, typed *string, current *string, clear bool) (*string, error) {
-	if clear {
-		forget(ctx, current)
-		return nil, nil
-	}
-	if upload != nil {
+// A logoChange is what the form does to one logo: its new URL, whether this
+// request stored that file, and the old URL it replaces.
+type logoChange struct {
+	url, replaced *string
+	stored        bool
+}
+
+// changeLogo works out a logo's new URL: an uploaded file wins, then a typed
+// URL, then the current one. Nothing is deleted yet.
+func changeLogo(ctx context.Context, upload *web.Upload, typed, current *string, clear bool) (logoChange, error) {
+	switch {
+	case clear:
+		return logoChange{replaced: current}, nil
+	case upload != nil:
 		name := uuid.NewString() + "." + upload.Extension()
 		if _, err := upload.StoreAs(ctx, storage.Use(media.Disk), "sponsors", name); err != nil {
-			return current, err
+			return logoChange{url: current}, err
 		}
-		forget(ctx, current)
-		return new(media.URL(ctx, keyPrefix+name)), nil
+		return logoChange{url: new(media.URL(ctx, keyPrefix+name)), replaced: current, stored: true}, nil
+	case typed != nil && (current == nil || *typed != *current):
+		return logoChange{url: typed, replaced: current}, nil
 	}
-	if typed != nil {
-		if current == nil || *typed != *current {
-			forget(ctx, current)
+	return logoChange{url: current}, nil
+}
+
+// save applies the form, including both logos, and persists the sponsor.
+// Replaced logos are deleted only once it's saved; if anything fails, the
+// files this request stored are removed and the old ones stay.
+func save(r *web.Request, form *SponsorForm, sponsor *models.Sponsor, persist func(context.Context, *models.Sponsor) error) error {
+	logo, err := changeLogo(r, form.LogoFile, form.LogoURL, sponsor.LogoURL, form.ClearLogo)
+	if err != nil {
+		return err
+	}
+	mark, err := changeLogo(r, form.LogomarkFile, form.LogomarkURL, sponsor.LogomarkURL, form.ClearLogomark)
+	if err == nil {
+		form.apply(sponsor, logo.url, mark.url)
+		err = persist(r, sponsor)
+	}
+	if err != nil {
+		for _, change := range []logoChange{logo, mark} {
+			if change.stored {
+				forget(r, change.url)
+			}
 		}
-		return typed, nil
+		return err
 	}
-	return current, nil
+	forget(r, logo.replaced)
+	forget(r, mark.replaced)
+	return nil
 }
 
 // forget deletes a logo this app stored. A failed delete is only logged: the
@@ -138,18 +164,8 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	logoURL, err := logo(r, form.LogoFile, form.LogoURL, nil, false)
-	if err != nil {
-		return web.Fail(err)
-	}
-	logomarkURL, err := logo(r, form.LogomarkFile, form.LogomarkURL, nil, false)
-	if err != nil {
-		return web.Fail(err)
-	}
-
 	var sponsor models.Sponsor
-	form.apply(&sponsor, logoURL, logomarkURL)
-	if err := model.Create(r, &sponsor); err != nil {
+	if err := save(r, &form, &sponsor, model.Create[models.Sponsor]); err != nil {
 		return web.Fail(err)
 	}
 	return web.Redirect("/admin/sponsors/"+sponsor.ID+"/edit").With("success", "Sponsor created successfully!")
@@ -180,16 +196,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	logoURL, err := logo(r, form.LogoFile, form.LogoURL, sponsor.LogoURL, form.ClearLogo)
-	if err != nil {
-		return web.Fail(err)
-	}
-	logomarkURL, err := logo(r, form.LogomarkFile, form.LogomarkURL, sponsor.LogomarkURL, form.ClearLogomark)
-	if err != nil {
-		return web.Fail(err)
-	}
-	form.apply(&sponsor, logoURL, logomarkURL)
-	if err := model.Save(r, &sponsor); err != nil {
+	if err := save(r, &form, &sponsor, model.Save[models.Sponsor]); err != nil {
 		return web.Fail(err)
 	}
 	return web.Redirect("/sponsor/"+sponsor.ID).With("success", "Sponsor updated successfully!")
@@ -203,10 +210,10 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	forget(r, sponsor.LogoURL)
-	forget(r, sponsor.LogomarkURL)
 	if err := model.Delete(r, &sponsor); err != nil {
 		return web.Fail(err)
 	}
+	forget(r, sponsor.LogoURL)
+	forget(r, sponsor.LogomarkURL)
 	return web.Redirect("/admin/sponsors").With("success", "Sponsor deleted successfully!")
 }

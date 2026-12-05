@@ -3,6 +3,8 @@ package routes
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
+	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
 	"app/handlers/admin"
@@ -61,7 +63,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/login", sessions.Store)
 	route.Post("/logout", sessions.Destroy)
 	route.Get("/register", registrations.Create).Name("register")
-	route.Post("/register", registrations.Store)
+	// Failed logins are throttled per email and IP in sessions.Store.
+	route.Middleware(middleware.Throttle{Limit: rate.PerHour(20), Bucket: "register"}).Post("/register", registrations.Store)
 	route.Get("/auth/google", googleauth.Redirect)
 	route.Get("/auth/google/callback", googleauth.Callback)
 

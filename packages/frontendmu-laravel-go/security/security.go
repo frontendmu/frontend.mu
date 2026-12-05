@@ -79,7 +79,9 @@ func (CanonicalURL) Handle(r *web.Request, next web.Next) *web.Response {
 		query = encodeInOrder(kept, order)
 	}
 
-	if !dropped && canonicalPath == path {
+	// A decoded path like //example.org (sent as /%2Fexample.org) or
+	// /\example.org would make the Location point at another site.
+	if !dropped && canonicalPath == path || strings.HasPrefix(canonicalPath, "//") || strings.HasPrefix(canonicalPath, `/\`) {
 		return next(r)
 	}
 	target := canonicalPath

@@ -2,6 +2,7 @@
 package sessions
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -36,9 +38,20 @@ func (f *Login) Rules() validation.Rules {
 	)
 }
 
+// loginLimit allows 5 failed logins a minute for each email and IP address.
+var loginLimit = rate.PerMinute(5)
+
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Login]()
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
+	if _, err := rate.Check(r, key, loginLimit); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("login", "Too many login attempts. Please try again in :seconds seconds."))
+		}
 		return web.Fail(err)
 	}
 
@@ -47,7 +60,13 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err != nil || user.Password == nil || !passwords.Check(form.Password, *user.Password) {
+		if err := rate.Hit(r, key, loginLimit); err != nil {
+			return web.Fail(err)
+		}
 		return web.Back().WithError("login", "Invalid credentials")
+	}
+	if err := rate.Clear(r, key); err != nil {
+		return web.Fail(err)
 	}
 	if passwords.NeedsRehash(r, form.Password, *user.Password) {
 		hashed, err := passwords.Make(r, form.Password)

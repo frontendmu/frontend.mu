@@ -94,11 +94,22 @@ func Store(r *web.Request) *web.Response {
 	existing, err := model.Query[models.Rsvp]().WhereEq("user_id", user.ID).WhereEq("event_id", event.ID).First(r)
 	switch {
 	case err == nil && existing.Status == "cancelled":
-		// As in Adonis, a reactivated RSVP is confirmed even when the seats are gone.
-		if err := model.Update(r, &existing, db.Values{"status": "confirmed"}); err != nil {
+		// A reactivated RSVP takes a seat only if one is free, like a new one.
+		err := db.Transaction(r, func(ctx context.Context) error {
+			status, err := seatFor(ctx, event.ID)
+			if err != nil {
+				return err
+			}
+			return model.Update(ctx, &existing, db.Values{"status": status})
+		})
+		if err != nil {
 			return web.Fail(err)
 		}
-		return web.JSON(map[string]any{"message": "Your RSVP has been reactivated.", "rsvp": transform.NewRsvp(&existing)})
+		text := "Your RSVP has been reactivated."
+		if existing.Status == "waitlist" {
+			text = "The event is full. You have been added to the waitlist."
+		}
+		return web.JSON(map[string]any{"message": text, "rsvp": transform.NewRsvp(&existing)})
 	case err == nil:
 		return web.JSON(map[string]any{"message": "You have already RSVPd to this event.", "rsvp": transform.NewRsvp(&existing)}).
 			WithStatus(http.StatusConflict)
@@ -106,22 +117,10 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// The seat count and the insert share a transaction, so two members can't
-	// both take the last seat.
 	rsvp, err := db.TransactionValue(r, func(ctx context.Context) (models.Rsvp, error) {
-		locked, err := model.Query[models.Event]().WhereEq("id", event.ID).LockForUpdate().First(ctx)
+		status, err := seatFor(ctx, event.ID)
 		if err != nil {
 			return models.Rsvp{}, err
-		}
-		status := "confirmed"
-		if locked.SeatsAvailable != nil && *locked.SeatsAvailable > 0 {
-			taken, err := model.Query[models.Rsvp]().WhereEq("event_id", event.ID).WhereEq("status", "confirmed").Count(ctx)
-			if err != nil {
-				return models.Rsvp{}, err
-			}
-			if int64(taken) >= *locked.SeatsAvailable {
-				status = "waitlist"
-			}
 		}
 		rsvp := models.Rsvp{UserID: user.ID, EventID: event.ID, Status: status}
 		return rsvp, model.Create(ctx, &rsvp)
@@ -137,8 +136,23 @@ func Store(r *web.Request) *web.Response {
 	return web.Created(map[string]any{"message": text, "rsvp": transform.NewRsvp(&rsvp)})
 }
 
-// Destroy cancels the member's RSVP and gives a freed seat to the longest-waiting
-// member on the waitlist.
+// seatFor locks the meetup and returns "confirmed" while it has a free seat
+// (or no seat limit), else "waitlist". Call it in the transaction that writes
+// the RSVP, so two members can't both take the last seat.
+func seatFor(ctx context.Context, eventID string) (string, error) {
+	event, err := model.Query[models.Event]().WhereEq("id", eventID).LockForUpdate().First(ctx)
+	if err != nil || event.SeatsAvailable == nil || *event.SeatsAvailable <= 0 {
+		return "confirmed", err
+	}
+	taken, err := model.Query[models.Rsvp]().WhereEq("event_id", eventID).WhereEq("status", "confirmed").Count(ctx)
+	if err != nil || int64(taken) < *event.SeatsAvailable {
+		return "confirmed", err
+	}
+	return "waitlist", nil
+}
+
+// Destroy cancels the member's RSVP. When that frees a confirmed seat, the
+// longest-waiting member on the waitlist gets it, in the same transaction.
 func Destroy(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	eventID := r.PathValue("eventId")
@@ -156,23 +170,33 @@ func Destroy(r *web.Request) *web.Response {
 		return message(http.StatusForbidden, "You are not authorized to cancel this RSVP.")
 	}
 
-	if err := model.Update(r, &rsvp, db.Values{"status": "cancelled"}); err != nil {
-		return web.Fail(err)
-	}
-
-	event, err := model.Find[models.Event](r, eventID)
+	err = db.Transaction(r, func(ctx context.Context) error {
+		event, err := model.Query[models.Event]().WhereEq("id", eventID).LockForUpdate().First(ctx)
+		if err != nil {
+			return err
+		}
+		current, err := model.Find[models.Rsvp](ctx, rsvp.ID)
+		if err != nil {
+			return err
+		}
+		freed := current.Status == "confirmed"
+		if err := model.Update(ctx, &current, db.Values{"status": "cancelled"}); err != nil {
+			return err
+		}
+		if !freed || event.SeatsAvailable == nil || *event.SeatsAvailable <= 0 {
+			return nil
+		}
+		next, err := model.Query[models.Rsvp]().WhereEq("event_id", eventID).WhereEq("status", "waitlist").OrderBy("created_at").First(ctx)
+		if db.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return model.Update(ctx, &next, db.Values{"status": "confirmed"})
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	if event.SeatsAvailable != nil && *event.SeatsAvailable > 0 {
-		next, err := model.Query[models.Rsvp]().WhereEq("event_id", event.ID).WhereEq("status", "waitlist").OrderBy("created_at").First(r)
-		if err == nil {
-			err = model.Update(r, &next, db.Values{"status": "confirmed"})
-		}
-		if err != nil && !db.IsNotFound(err) {
-			return web.Fail(err)
-		}
-	}
-
 	return message(http.StatusOK, "Your RSVP has been cancelled.")
 }

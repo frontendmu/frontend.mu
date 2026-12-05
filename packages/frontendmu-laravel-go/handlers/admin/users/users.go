@@ -53,14 +53,17 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	counts := map[string]int{"all": 0}
+	all, err := model.Query[models.User]().Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	counts := map[string]int{"all": all}
 	for _, role := range roles {
 		n, err := db.Table("user_roles").WhereEq("role_id", role.ID).CountDistinct(r, "user_id")
 		if err != nil {
 			return web.Fail(err)
 		}
 		counts[role.Name] = n
-		counts["all"] += n
 	}
 
 	return inertia.Render("admin/users/index", inertia.Props{

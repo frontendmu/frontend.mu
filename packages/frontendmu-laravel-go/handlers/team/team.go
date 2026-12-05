@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"time"
 
 	"go.laravel.com/config"
+	"go.laravel.com/httpclient"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -43,16 +45,13 @@ func members(r *web.Request, column, defaultRole string) ([]member, error) {
 }
 
 // contributors reads the GitHub contributors list. Production fetches the
-// latest copy from GitHub; everything falls back to database/data, which is
-// the Adonis app's data directory.
+// latest copy from GitHub, for at most three seconds and only while the
+// visitor waits; anything else falls back to the bundled database/data copy.
 func contributors(r *web.Request) (json.RawMessage, error) {
 	if config.From(r).App.Env == config.Production {
-		if res, err := http.Get(services.From(r).ContributorsURL); err == nil {
-			defer res.Body.Close()
-			var data json.RawMessage
-			if res.StatusCode == http.StatusOK && json.NewDecoder(res.Body).Decode(&data) == nil {
-				return data, nil
-			}
+		res, err := httpclient.Timeout(3*time.Second).Get(r, services.From(r).ContributorsURL)
+		if err == nil && res.Status == http.StatusOK && json.Valid(res.Body) {
+			return res.Body, nil
 		}
 	}
 	return os.ReadFile("database/data/contributors.json")

@@ -70,7 +70,8 @@ type EventForm struct {
 }
 
 func (f *EventForm) Rules() validation.Rules {
-	date := []validation.Rule{rule.Regex(`^\d{4}-\d{2}-\d{2}$`)}
+	// DateFormat parses the value, so 2026-02-30 fails here rather than in dayOf.
+	date := []validation.Rule{rule.DateFormat(time.DateOnly)}
 	if f.creating {
 		date = append([]validation.Rule{rule.Required}, date...)
 	}
@@ -80,21 +81,19 @@ func (f *EventForm) Rules() validation.Rules {
 		rule.Field(&f.Location, rule.Max(255)),
 		rule.Field(&f.Venue, rule.Max(255)),
 		rule.Field(&f.SeatsAvailable, rule.Min(1)),
-		rule.Field(&f.RsvpClosingDate, rule.Date),
+		rule.Field(&f.RsvpClosingDate, rule.DateFormat(time.DateOnly)),
 		rule.Field(&f.ParkingLocation, rule.Max(500)),
 		rule.Field(&f.MapURL, rule.Max(500)),
 		rule.Field(&f.Status, rule.In(statuses...)),
 	)
 }
 
+// dayOf parses a date the rules already accepted; nil means no date.
 func dayOf(value *string) *time.Time {
 	if value == nil {
 		return nil
 	}
-	day, err := time.Parse(time.DateOnly, *value)
-	if err != nil {
-		return nil
-	}
+	day, _ := time.Parse(time.DateOnly, *value)
 	return &day
 }
 

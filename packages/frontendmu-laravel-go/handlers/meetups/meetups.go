@@ -94,7 +94,10 @@ func Show(r *web.Request) *web.Response {
 		WhereEq(column, key).
 		WhereEq("status", "published").
 		WithQuery("sessions", sessionsInOrder).
-		With("photos", "sponsors").
+		WithQuery("photos", func(q *model.Builder[models.EventPhoto]) *model.Builder[models.EventPhoto] {
+			return q.OrderBy("order")
+		}).
+		With("sponsors").
 		First(r)
 	if err != nil {
 		if db.IsNotFound(err) {
@@ -119,9 +122,10 @@ func Show(r *web.Request) *web.Response {
 		day := rsvp.CreatedAt.UTC().Truncate(24 * time.Hour)
 		rsvpedAt[i] = day.Format("2006-01-02T15:04:05.000Z")
 	}
+	// Two days before the first RSVP's day, never its exact time.
 	openAt := transform.ISOTime(date.Now(r))
 	if len(confirmed) > 0 {
-		openAt = transform.ISOTime(confirmed[0].CreatedAt.AddDate(0, 0, -2))
+		openAt = transform.ISOTime(confirmed[0].CreatedAt.UTC().Truncate(24*time.Hour).AddDate(0, 0, -2))
 	}
 	var closeAt *string
 	if event.RsvpClosingDate != nil {

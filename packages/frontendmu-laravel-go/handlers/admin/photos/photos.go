@@ -3,14 +3,21 @@
 package photos
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"io/fs"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
+
+	_ "golang.org/x/image/webp"
 
 	"github.com/google/uuid"
 	"go.laravel.com/db"
@@ -150,10 +157,10 @@ func Store(r *web.Request) *web.Response {
 }
 
 // checkUpload makes sure the browser stored what it was presigned for: at most
-// 10 MB of JPEG, PNG or WebP, judged by the bytes rather than the name or the
-// Content-Type it sent. A file that fails is deleted. A signed URL can't
-// enforce this by itself (Laravel Go caps a local upload at the 16 MiB upload
-// limit, and R2 takes whatever the browser PUTs).
+// 10 MB of a JPEG, PNG or WebP image that decodes, judged by the bytes rather
+// than the name or the Content-Type it sent. A file that fails is deleted. A
+// signed URL can't enforce this by itself (Laravel Go caps a local upload at
+// the 16 MiB upload limit, and R2 takes whatever the browser PUTs).
 func checkUpload(ctx context.Context, key string) (string, error) {
 	disk := storage.Use(media.Disk)
 	file, err := disk.ReadStream(ctx, key)
@@ -163,25 +170,41 @@ func checkUpload(ctx context.Context, key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	head := make([]byte, 512)
-	n, err := io.ReadFull(file, head)
-	file.Close()
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", err
-	}
 
-	problem := ""
-	if file.Size > maxPhotoBytes {
-		problem = "File exceeds 10 MB"
-	} else if _, ok := extensions[http.DetectContentType(head[:n])]; !ok {
-		problem = "Unsupported file type"
+	problem := "File exceeds 10 MB"
+	if file.Size <= maxPhotoBytes {
+		contents, err := io.ReadAll(io.LimitReader(file, maxPhotoBytes))
+		if err != nil {
+			file.Close()
+			return "", err
+		}
+		problem = imageProblem(contents)
 	}
+	file.Close()
 	if problem != "" {
 		if err := disk.Delete(ctx, key); err != nil {
 			return "", err
 		}
 	}
 	return problem, nil
+}
+
+// maxPixels bounds the decoded size (a 50-megapixel RGBA image is 200 MB).
+const maxPixels = 50_000_000
+
+// imageProblem returns why contents aren't a usable photo, or "".
+func imageProblem(contents []byte) string {
+	config, format, err := image.DecodeConfig(bytes.NewReader(contents))
+	if err != nil || !slices.Contains([]string{"jpeg", "png", "webp"}, format) {
+		return "Unsupported file type"
+	}
+	if config.Width*config.Height > maxPixels {
+		return "Image is too large"
+	}
+	if _, _, err := image.Decode(bytes.NewReader(contents)); err != nil {
+		return "The file is not a valid image"
+	}
+	return ""
 }
 
 // photo loads the route's photo, which must belong to the route's meetup.
@@ -284,7 +307,9 @@ func Reorder(r *web.Request) *web.Response {
 	return web.JSON(map[string]bool{"ok": true})
 }
 
-// Destroy removes a photo, and its file once no other photo row points at it.
+// Destroy removes a photo, then its file once no other photo row points at
+// it. The row goes first, so a storage failure can't leave a photo whose file
+// is gone; a file left behind is only logged.
 func Destroy(r *web.Request) *web.Response {
 	event, denied := event(r)
 	if denied != nil {
@@ -294,20 +319,18 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	if key := photo.StorageKey; key != nil {
-		shared, err := db.Table("event_photos").WhereEq("storage_key", *key).WhereNe("id", photo.ID).Exists(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if !shared {
-			if err := storage.Use(media.Disk).Delete(r, *key); err != nil {
-				return web.Fail(err)
-			}
-		}
-	}
 	if err := model.Delete(r, &photo); err != nil {
 		return web.Fail(err)
+	}
+
+	if key := photo.StorageKey; key != nil {
+		shared, err := db.Table("event_photos").WhereEq("storage_key", *key).Exists(r)
+		if err == nil && !shared {
+			err = storage.Use(media.Disk).Delete(r, *key)
+		}
+		if err != nil {
+			slog.ErrorContext(r, "deleting a photo's file failed", "key", *key, "error", err)
+		}
 	}
 	return web.JSON(map[string]bool{"ok": true})
 }
