@@ -14,6 +14,16 @@ import {
 const RSVP = `/api/events/${UPCOMING_EVENT.id}/rsvp`
 const STATUS = `${RSVP}/status`
 
+// Laravel Go fixed Adonis's reactivation bug (a cancelled RSVP came back as
+// confirmed even when the meetup was full), so these flows diverge there.
+const GO = (process.env.PARITY_TARGET ?? 'adonis') === 'go'
+
+/** "Parity Phoneowner" → "Parity P.", as meetup pages show attendees. */
+const initialled = (name: string) => {
+  const [first, last] = name.split(' ')
+  return `${first} ${last[0]}.`
+}
+
 test.describe.configure({ mode: 'serial' })
 
 test.describe('RSVP API', () => {
@@ -94,12 +104,15 @@ test.describe('RSVP API', () => {
       rsvp: { status: 'confirmed' },
     })
 
+    // The meetup is full again (the member took the seat). Laravel Go waitlists
+    // the reactivated RSVP; Adonis confirms it without checking seats.
     const reactivated = await apiFetch(owner, 'POST', RSVP)
     expect(reactivated.status).toBe(200)
-    expect(reactivated.body).toMatchObject({
-      message: 'Your RSVP has been reactivated.',
-      rsvp: { status: 'confirmed' },
-    })
+    expect(reactivated.body).toMatchObject(
+      GO
+        ? { message: 'The event is full. You have been added to the waitlist.', rsvp: { status: 'waitlist' } }
+        : { message: 'Your RSVP has been reactivated.', rsvp: { status: 'confirmed' } }
+    )
   })
 
   test('cancelling twice or a past meetup is refused', async ({ baseURL, request }) => {
@@ -125,23 +138,22 @@ test.describe('RSVP API', () => {
 
 test.describe('RSVP on the meetup page', () => {
   test('members see real attendee names, guests see anonymised ones', async ({ page }) => {
+    // Confirmed RSVPs in creation order: the waitlisted phone owner only on Adonis.
+    const confirmed = GO ? [MEMBER] : [MEMBER_WITH_PHONE, MEMBER]
     await page.goto(`/meetup/${UPCOMING_EVENT.slug}`)
     const guestView = await currentPage(page)
-    expect(prop(guestView, 'rsvpCount')).toBe(2)
-    // Ordered by RSVP creation; reactivating keeps the phone owner's original RSVP first.
-    expect(prop(guestView, 'attendees')).toEqual([
-      { id: 'anon-0', name: 'Parity P.', avatarUrl: null, githubUsername: null },
-      { id: 'anon-1', name: 'Parity M.', avatarUrl: null, githubUsername: null },
-    ])
+    expect(prop(guestView, 'rsvpCount')).toBe(confirmed.length)
+    expect(prop(guestView, 'attendees')).toEqual(
+      confirmed.map((user, i) => ({ id: `anon-${i}`, name: initialled(user.name), avatarUrl: null, githubUsername: null }))
+    )
 
     await uiLogin(page, MEMBER)
     await page.goto(`/meetup/${UPCOMING_EVENT.slug}`)
     const memberView = await currentPage(page)
     expect(prop(memberView, 'userRsvp.status')).toBe('confirmed')
-    expect(prop(memberView, 'attendees')).toEqual([
-      { id: MEMBER_WITH_PHONE.id, name: 'Parity P.', avatarUrl: null, githubUsername: null },
-      { id: MEMBER.id, name: 'Parity M.', avatarUrl: null, githubUsername: null },
-    ])
+    expect(prop(memberView, 'attendees')).toEqual(
+      confirmed.map((user) => ({ id: user.id, name: initialled(user.name), avatarUrl: null, githubUsername: null }))
+    )
     expect(prop(memberView, 'auth.user.hasPhone')).toBe(true)
     await expect(page.getByText("✓ You're in — tap to cancel").first()).toBeVisible()
   })
@@ -153,10 +165,13 @@ test.describe('RSVP on the meetup page', () => {
     await page.getByText("✓ You're in — tap to cancel").first().click()
     await expect(page.getByText('Your RSVP has been cancelled.').first()).toBeVisible()
 
-    // The page offers the waitlist because the seat is taken, but the API reactivates the
-    // cancelled RSVP as confirmed without checking seats (current Adonis behaviour).
+    // The seat is taken again (on Laravel Go the phone owner was promoted from
+    // the waitlist), so the page offers the waitlist. Adonis reactivates the
+    // cancelled RSVP as confirmed anyway.
     await page.getByRole('button', { name: 'Join waitlist' }).first().click()
-    await expect(page.getByText('Your RSVP has been reactivated.').first()).toBeVisible()
+    await expect(
+      page.getByText(GO ? 'The event is full. You have been added to the waitlist.' : 'Your RSVP has been reactivated.').first()
+    ).toBeVisible()
   })
 })
 
@@ -167,12 +182,14 @@ test.describe('RSVPs in the back office', () => {
     const response = await admin.get(`/admin/events/${UPCOMING_EVENT.slug}/attendees`)
     const roster = readInertiaPage(await response.text())
     expect(roster.component).toBe('admin/events/attendees')
-    expect(prop(roster, 'counts')).toEqual({ total: 2, confirmed: 2, waitlist: 0, cancelled: 0 })
+    // Laravel Go: the phone owner got the seat back when the member cancelled,
+    // and the member waits. Adonis confirms both.
+    const expected = GO
+      ? [`confirmed ${MEMBER_WITH_PHONE.email}`, `waitlist ${MEMBER.email}`]
+      : [`confirmed ${MEMBER.email}`, `confirmed ${MEMBER_WITH_PHONE.email}`]
+    expect(prop(roster, 'counts')).toEqual({ total: 2, confirmed: GO ? 1 : 2, waitlist: GO ? 1 : 0, cancelled: 0 })
     // Both RSVPs land in the same second, so their order is a tie.
     const attendees = prop(roster, 'attendees') as Array<{ status: string; user: { email: string } }>
-    expect(attendees.map((a) => `${a.status} ${a.user.email}`).sort()).toEqual([
-      `confirmed ${MEMBER.email}`,
-      `confirmed ${MEMBER_WITH_PHONE.email}`,
-    ])
+    expect(attendees.map((a) => `${a.status} ${a.user.email}`).sort()).toEqual(expected.sort())
   })
 })

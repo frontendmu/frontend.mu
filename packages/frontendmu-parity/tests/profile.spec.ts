@@ -45,12 +45,13 @@ test.describe('profile', () => {
   test('rejects an invalid phone number', async ({ page }) => {
     await uiLogin(page, PROFILE_MEMBER)
     await page.goto('/profile')
+    const before = prop(await currentPage(page), 'user.phone')
 
     await page.locator('#phone').fill('call me')
     await page.getByRole('button', { name: 'Update Profile' }).click()
     await expect(page.locator('#phone + p.text-red-500')).toBeVisible()
 
     await page.reload()
-    expect(prop(await currentPage(page), 'user.phone')).toBe('+230 5000 1111')
+    expect(prop(await currentPage(page), 'user.phone')).toBe(before)
   })
 })

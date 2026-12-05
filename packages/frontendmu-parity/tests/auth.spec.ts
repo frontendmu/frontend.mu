@@ -26,7 +26,7 @@ test.describe('session login', () => {
     expect(prop(await currentPage(page), 'auth.isAuthenticated')).toBe(false)
   })
 
-  test('login returns to a safe next path only', async ({ page }) => {
+  test('login returns to a safe next path only', async ({ page, baseURL }) => {
     await page.goto('/login?next=/profile')
     await page.locator('input[name="email"]').fill(MEMBER.email)
     await page.locator('input[name="password"]').fill(MEMBER.password)
@@ -40,22 +40,22 @@ test.describe('session login', () => {
     await page.locator('input[name="email"]').fill(MEMBER.email)
     await page.locator('input[name="password"]').fill(MEMBER.password)
     await page.locator('form[action="/login"] button[type="submit"]').click()
-    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/)
+    await expect(page).toHaveURL(new URL('/', baseURL).href)
   })
 
-  test('a guest sent to /login from /profile lands on the home page', async ({ page }) => {
+  test('a guest sent to /login from /profile lands on the home page', async ({ page, baseURL }) => {
     // Adonis's auth middleware does not remember the intended URL, so login goes home.
     await page.goto('/profile')
     await expect(page).toHaveURL(/\/login$/)
     await page.locator('input[name="email"]').fill(MEMBER.email)
     await page.locator('input[name="password"]').fill(MEMBER.password)
     await page.locator('form[action="/login"] button[type="submit"]').click()
-    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/)
+    await expect(page).toHaveURL(new URL('/', baseURL).href)
   })
 })
 
 test.describe('registration', () => {
-  test('a visitor registers and becomes a signed-in member', async ({ page }) => {
+  test('a visitor registers and becomes a signed-in member', async ({ page, baseURL }) => {
     const email = `parity-new-${Date.now()}@example.test`
     await page.goto('/register')
     await page.locator('input[name="name"]').fill('Parity Newcomer')
@@ -64,7 +64,7 @@ test.describe('registration', () => {
     await page.locator('input[name="confirm_password"]').fill('newcomer-pass-1234')
     await page.locator('form[action="/register"] button[type="submit"]').click()
 
-    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/)
+    await expect(page).toHaveURL(new URL('/', baseURL).href)
     await expect(page.getByText('Account created successfully!')).toBeVisible()
     await page.reload()
     const home = await currentPage(page)

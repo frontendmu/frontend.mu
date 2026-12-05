@@ -55,6 +55,15 @@ function normalize(value: unknown, origin: string): unknown {
   })
 }
 
+/**
+ * Props where Laravel Go deliberately differs from Adonis because it fixes an
+ * Adonis bug; both sides drop them before comparing.
+ */
+const INTENDED_DIFFERENCES: Record<string, string[]> = {
+  // Adonis adds up the role counts; Laravel Go counts the users.
+  '/admin/users': ['counts.all'],
+}
+
 type Side = { api: APIRequestContext; origin: string }
 
 async function sides(
@@ -78,9 +87,14 @@ async function comparePage(path: string, [subject, reference]: [Side, Side]) {
   const [actualHtml, expectedHtml] = [await actual.text(), await expected.text()]
   const pick = (html: string) => {
     // Laravel Go always adds a `head` prop (its server-rendered head tags); the
-    // shared pages don't read it.
+    // pages don't read it.
     const { component, url, props } = readInertiaPage(html)
     const { head: _head, ...rest } = props
+    for (const dotted of INTENDED_DIFFERENCES[new URL(path, 'http://x').pathname] ?? []) {
+      const keys = dotted.split('.')
+      const parent = keys.slice(0, -1).reduce<Record<string, unknown>>((o, k) => o[k] as Record<string, unknown>, rest)
+      delete parent[keys.at(-1)!]
+    }
     return { component, url, props: rest }
   }
   expect(normalize(pick(actualHtml), subject.origin), `${path} page object`).toEqual(

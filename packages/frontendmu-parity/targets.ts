@@ -29,7 +29,7 @@ export function target(name: TargetName): Target {
   const port = name === 'adonis' ? 34301 : 34302
   const baseURL = `http://127.0.0.1:${port}`
   const database = path.join(PARITY_DIR, 'tmp', `parity-${name}.sqlite3`)
-  const prepare = `node ${path.join(PARITY_DIR, 'scripts', 'prepare-db.ts')} ${database}`
+  const prepare = `node ${shellQuote(path.join(PARITY_DIR, 'scripts', 'prepare-db.ts'))} ${shellQuote(database)}`
 
   if (name === 'adonis') {
     return {
@@ -98,4 +98,9 @@ function bucket(): Record<string, string> {
   if (!url) return {}
   const names = ['R2_ENDPOINT', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const
   return { DRIVE_DISK: 'r2', CDN_BASE_URL: url, ...Object.fromEntries(names.map((n) => [n, process.env[n] ?? ''])) }
+}
+
+/** Quotes a value as one POSIX shell word, so paths with spaces survive. */
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`
 }
