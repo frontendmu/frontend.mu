@@ -12,7 +12,7 @@ type AdminSession struct {
 	EventDate  *string `json:"eventDate"`
 }
 
-func NewAdminSession(s *models.Session) AdminSession {
+func NewAdminSession(s *models.EventSession) AdminSession {
 	out := AdminSession{Session: NewSession(s)}
 	if e := s.Event; e != nil {
 		out.EventID, out.EventTitle = &e.ID, &e.Title
@@ -21,7 +21,7 @@ func NewAdminSession(s *models.Session) AdminSession {
 	return out
 }
 
-func Sessions(sessions []models.Session) []Session {
+func Sessions(sessions []models.EventSession) []Session {
 	out := make([]Session, len(sessions))
 	for i := range sessions {
 		out[i] = NewSession(&sessions[i])

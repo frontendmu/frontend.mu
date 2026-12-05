@@ -14,15 +14,10 @@ import (
 )
 
 func googleClient(t *testing.T) *laraveltest.Client {
-	client := tests.New(t, laraveltest.Env(map[string]string{
+	return tests.New(t, laraveltest.Env(map[string]string{
 		"GOOGLE_CLIENT_ID":     "test-client",
 		"GOOGLE_CLIENT_SECRET": "test-secret",
 	}))
-	err := db.Table("roles").Insert(client.Context(), db.Values{"name": "member", "created_at": "2026-01-01 00:00:00"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return client
 }
 
 func googleProfile(id, email string) *social.Profile {
@@ -40,7 +35,6 @@ func TestGoogleSignUpCreatesAMember(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{
 		"email":      "ada@example.test",
 		"google_id":  "google-1",
-		"role":       "member",
 		"avatar_url": "https://lh3.googleusercontent.com/ada",
 		"password":   nil,
 	})
@@ -61,7 +55,7 @@ func TestGoogleLinksAnUnclaimedAccount(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := googleClient(t)
-			speaker := createUser(t, client, models.User{Name: "Imported Speaker", Email: &tc.email, Role: "viewer"})
+			speaker := createUser(t, client, models.User{Name: "Imported Speaker", Email: &tc.email})
 			profile := googleProfile("google-2", tc.email)
 			profile.Raw = map[string]any{"hd": tc.hd}
 
@@ -70,7 +64,7 @@ func TestGoogleLinksAnUnclaimedAccount(t *testing.T) {
 				AssertRedirect("/")
 
 			client.AssertDatabaseHas("users", db.Values{"id": speaker.ID, "google_id": "google-2", "name": "Imported Speaker"})
-			client.AssertDatabaseHas("user_roles", db.Values{"user_id": speaker.ID})
+			client.AssertDatabaseHas("role_user", db.Values{"user_id": speaker.ID})
 		})
 	}
 }
@@ -87,7 +81,7 @@ func TestGoogleDoesNotClaimAccountsItCannotVouchFor(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := googleClient(t)
-			speaker := createUser(t, client, models.User{Name: "Imported Speaker", Email: &tc.email, GoogleID: tc.googleID, Role: "viewer"})
+			speaker := createUser(t, client, models.User{Name: "Imported Speaker", Email: &tc.email, GoogleID: tc.googleID})
 
 			client.FakeSocial(social.Google, googleProfile("google-2", tc.email)).
 				Get("/auth/google/callback").
@@ -106,7 +100,7 @@ func TestGoogleRefusesAnAccountThatHasAPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	member := createUser(t, client, models.User{Name: "Password Member", Email: &email, Password: &hashed, Role: "member"})
+	member := createUser(t, client, models.User{Name: "Password Member", Email: &email, Password: &hashed})
 
 	client.FakeSocial(social.Google, googleProfile("google-3", email)).
 		Get("/auth/google/callback").

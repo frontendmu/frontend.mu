@@ -80,7 +80,6 @@ func Store(r *web.Request) *web.Response {
 		TwitterURL:     form.TwitterURL,
 		WebsiteURL:     form.WebsiteURL,
 		Featured:       form.Featured,
-		Role:           "member",
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := model.Create(ctx, &speaker); err != nil {
@@ -106,7 +105,7 @@ func Destroy(r *web.Request) *web.Response {
 	if speaker.ID == models.CurrentUser(r).ID {
 		return web.Text("You cannot remove yourself from speakers.").WithStatus(http.StatusBadRequest)
 	}
-	if _, err := db.Table("session_speakers").WhereEq("speaker_id", speaker.ID).Delete(r); err != nil {
+	if _, err := model.Sync(r, &speaker, "sessions", []string{}); err != nil {
 		return web.Fail(err)
 	}
 	return web.Redirect("/admin/speakers").With("success", "Speaker removed from all sessions successfully!")

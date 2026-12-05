@@ -76,7 +76,7 @@ func create(r *web.Request, form Register) (models.User, error) {
 		return models.User{}, err
 	}
 	return db.TransactionValue(r, func(ctx context.Context) (models.User, error) {
-		user := models.User{Name: form.Name, Email: &form.Email, Password: &hashed, Role: "member"}
+		user := models.User{Name: form.Name, Email: &form.Email, Password: &hashed}
 		if err := model.Create(ctx, &user); err != nil {
 			return user, err
 		}

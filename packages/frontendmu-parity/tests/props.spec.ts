@@ -60,9 +60,21 @@ function normalize(value: unknown, origin: string): unknown {
  * Adonis bug; both sides drop them before comparing.
  */
 const INTENDED_DIFFERENCES: Record<string, string[]> = {
+  // Every page: users' roles come from the roles table; the legacy users.role
+  // column is gone.
+  '*': ['auth.user.role'],
   // Adonis adds up the role counts; Laravel Go counts the users.
   '/admin/users': ['counts.all'],
 }
+
+/**
+ * Lists Adonis leaves in database order, where two sessions of one meetup tie;
+ * Laravel Go orders them by agenda. Both sides sort these by id.
+ */
+const ANY_ORDER: Array<[RegExp, string]> = [
+  [/^\/speaker\//, 'sessions'],
+  [/^\/admin\/users\/[^/]+\/edit$/, 'user.sessions'],
+]
 
 type Side = { api: APIRequestContext; origin: string }
 
@@ -90,10 +102,17 @@ async function comparePage(path: string, [subject, reference]: [Side, Side]) {
     // pages don't read it.
     const { component, url, props } = readInertiaPage(html)
     const { head: _head, ...rest } = props
-    for (const dotted of INTENDED_DIFFERENCES[new URL(path, 'http://x').pathname] ?? []) {
+    const pathname = new URL(path, 'http://x').pathname
+    for (const dotted of [...INTENDED_DIFFERENCES['*'], ...(INTENDED_DIFFERENCES[pathname] ?? [])]) {
       const keys = dotted.split('.')
-      const parent = keys.slice(0, -1).reduce<Record<string, unknown>>((o, k) => o[k] as Record<string, unknown>, rest)
-      delete parent[keys.at(-1)!]
+      const parent = keys
+        .slice(0, -1)
+        .reduce<Record<string, unknown> | undefined>((o, k) => o?.[k] as Record<string, unknown> | undefined, rest)
+      if (parent) delete parent[keys.at(-1)!]
+    }
+    for (const [pattern, dotted] of ANY_ORDER) {
+      const list = pattern.test(pathname) ? prop({ component, url, props: rest }, dotted) : undefined
+      if (Array.isArray(list)) list.sort((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id))
     }
     return { component, url, props: rest }
   }

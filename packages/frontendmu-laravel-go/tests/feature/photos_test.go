@@ -21,7 +21,7 @@ var png, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCA
 // meetup to add photos to.
 func photoEditor(t *testing.T) (*laraveltest.Client, models.Event) {
 	client := tests.New(t, laraveltest.FakeDisk(media.Disk))
-	user := userWith(t, client, models.User{Name: "Editor", Email: new("editor@example.test"), Role: "member"}, "edit-event")
+	user := userWith(t, client, models.User{Name: "Editor", Email: new("editor@example.test")}, "edit-event")
 	return client.ActingAs(&user), createEvent(t, client, models.Event{})
 }
 

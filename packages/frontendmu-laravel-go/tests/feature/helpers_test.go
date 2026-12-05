@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -28,18 +27,18 @@ func userWith(t *testing.T, client *laraveltest.Client, user models.User, permis
 	if err := model.Create(ctx, &role); err != nil {
 		t.Fatal(err)
 	}
-	links := map[int64]db.Values{}
-	for _, name := range permissions {
-		permission, _, err := model.FirstOrCreate[models.Permission](ctx, db.Values{"name": name}, db.Values{"created_at": time.Now()})
+	ids := make([]int64, len(permissions))
+	for i, name := range permissions {
+		permission, err := model.Query[models.Permission]().WhereEq("name", name).First(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		links[permission.ID] = db.Values{"created_at": time.Now()}
+		ids[i] = permission.ID
 	}
-	if err := model.AttachWith(ctx, &role, "permissions", links); err != nil {
+	if err := model.Attach(ctx, &role, "permissions", ids...); err != nil {
 		t.Fatal(err)
 	}
-	if err := model.AttachWith(ctx, &user, "roles", map[int64]db.Values{role.ID: {"created_at": time.Now()}}); err != nil {
+	if err := model.Attach(ctx, &user, "roles", role.ID); err != nil {
 		t.Fatal(err)
 	}
 	return user

@@ -1,9 +1,10 @@
-// Package models maps the tables the Adonis app's Lucid migrations created,
-// which the baseline migration adopts, so these structs follow its column
-// names and UUID string keys rather than Laravel's defaults.
+// Package models holds the coders.mu models. Rows imported from the Adonis app
+// keep their UUID keys, so the old public URLs still work.
 package models
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"go.laravel.com/db"
@@ -32,10 +33,10 @@ type Event struct {
 	CreatedAt       time.Time
 	UpdatedAt       *time.Time
 
-	Sessions []Session    `model:"has_many"`
-	Photos   []EventPhoto `model:"has_many"`
-	Sponsors []Sponsor    `model:"belongs_to_many,table=event_sponsors,parent_column=event_id,related_column=sponsor_id"`
-	Rsvps    []Rsvp       `model:"has_many"`
+	Sessions []EventSession `model:"has_many"`
+	Photos   []EventPhoto   `model:"has_many"`
+	Sponsors []Sponsor      `model:"belongs_to_many"`
+	Rsvps    []Rsvp         `model:"has_many"`
 }
 
 // IsPast reports whether the meetup's date has passed.
@@ -47,7 +48,8 @@ func (e *Event) IsCancelled(now time.Time) bool {
 	return e.IsPast(now) && e.AttendeeCount == 0 && len(e.Sessions) == 0
 }
 
-type Session struct {
+// An EventSession is one slot on a meetup's agenda: a talk, an intro, a break...
+type EventSession struct {
 	ID              string `db:",uuid"`
 	EventID         string
 	Title           string
@@ -61,7 +63,28 @@ type Session struct {
 
 	Event    *Event   `model:"belongs_to"`
 	Sponsor  *Sponsor `model:"belongs_to"`
-	Speakers []User   `model:"belongs_to_many,table=session_speakers,parent_column=session_id,related_column=speaker_id"`
+	Speakers []User   `model:"belongs_to_many"`
+}
+
+// SortByMeetup orders a speaker's sessions newest meetup first, then by their
+// place in that meetup's agenda. Needs Event loaded.
+func SortByMeetup(sessions []EventSession) {
+	key := func(s EventSession) (time.Time, int64) {
+		var day time.Time
+		var order int64
+		if s.Event != nil {
+			day = s.Event.EventDate
+		}
+		if s.Order != nil {
+			order = *s.Order
+		}
+		return day, order
+	}
+	slices.SortFunc(sessions, func(a, b EventSession) int {
+		dayA, orderA := key(a)
+		dayB, orderB := key(b)
+		return cmp.Or(dayB.Compare(dayA), cmp.Compare(orderA, orderB), cmp.Compare(a.ID, b.ID))
+	})
 }
 
 type Sponsor struct {
@@ -77,7 +100,7 @@ type Sponsor struct {
 	CreatedAt    time.Time
 	UpdatedAt    *time.Time
 
-	Events []Event `model:"belongs_to_many,table=event_sponsors,parent_column=sponsor_id,related_column=event_id"`
+	Events []Event `model:"belongs_to_many"`
 }
 
 type EventPhoto struct {
@@ -88,6 +111,7 @@ type EventPhoto struct {
 	Caption    *string
 	Order      *int64
 	CreatedAt  time.Time
+	UpdatedAt  *time.Time
 }
 
 type Rsvp struct {
@@ -110,7 +134,7 @@ type Role struct {
 	CreatedAt   time.Time
 	UpdatedAt   *time.Time
 
-	Permissions []Permission `model:"belongs_to_many,table=role_permissions"`
+	Permissions []Permission `model:"belongs_to_many"`
 }
 
 type Permission struct {

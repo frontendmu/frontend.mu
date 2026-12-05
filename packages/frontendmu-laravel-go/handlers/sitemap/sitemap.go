@@ -24,7 +24,7 @@ type entry struct {
 }
 
 type speakerRow struct {
-	SpeakerID       string
+	UserID          string
 	LatestSessionAt *time.Time
 }
 
@@ -46,17 +46,17 @@ func Show(r *web.Request) *web.Response {
 
 	// A speaker's lastmod is their latest session, not users.updated_at, which
 	// changes on every login and profile edit that don't touch the public page.
-	speakers, err := db.Table("session_speakers").
-		Join("sessions", "sessions.id", "=", "session_speakers.session_id").
-		Select("session_speakers.speaker_id").
-		SelectRaw("MAX(COALESCE(sessions.updated_at, sessions.created_at)) as latest_session_at").
-		GroupBy("session_speakers.speaker_id").
+	speakers, err := db.Table("event_session_user").
+		Join("event_sessions", "event_sessions.id", "=", "event_session_user.event_session_id").
+		Select("event_session_user.user_id").
+		SelectRaw("MAX(COALESCE(event_sessions.updated_at, event_sessions.created_at)) as latest_session_at").
+		GroupBy("event_session_user.user_id").
 		Get[speakerRow](r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	for _, speaker := range speakers {
-		entries = append(entries, entry{loc: seo.CanonicalURL(r, "/speaker/"+speaker.SpeakerID), lastmod: speaker.LatestSessionAt})
+		entries = append(entries, entry{loc: seo.CanonicalURL(r, "/speaker/"+speaker.UserID), lastmod: speaker.LatestSessionAt})
 	}
 
 	return web.Text(render(entries)).

@@ -21,7 +21,7 @@ const adonisHash = "$scrypt$n=16384,r=8,p=1$uTLJDAO6u8MBDaZNk1bAzA$lrTGrYLc8jw+o
 func TestAdonisScryptHashesLogIn(t *testing.T) {
 	client := tests.New(t)
 	email := "adonis@example.test"
-	user := createUser(t, client, models.User{Name: "Adonis Member", Email: &email, Password: new(adonisHash), Role: "member"})
+	user := createUser(t, client, models.User{Name: "Adonis Member", Email: &email, Password: new(adonisHash)})
 
 	client.Post("/login", url.Values{"email": {email}, "password": {"wrong-password"}}).AssertInvalidMessage("login", "Invalid credentials")
 	client.Get("/profile").AssertRedirect("/login")
@@ -45,7 +45,7 @@ func TestNewPasswordsStayReadableByAdonis(t *testing.T) {
 func TestBcryptReplacesScryptAtLogin(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"PASSWORD_HASHER": "bcrypt"}))
 	email := "adonis@example.test"
-	user := createUser(t, client, models.User{Name: "Adonis Member", Email: &email, Password: new(adonisHash), Role: "member"})
+	user := createUser(t, client, models.User{Name: "Adonis Member", Email: &email, Password: new(adonisHash)})
 
 	client.Post("/login", url.Values{"email": {email}, "password": {"password1234"}}).AssertRedirect("/")
 

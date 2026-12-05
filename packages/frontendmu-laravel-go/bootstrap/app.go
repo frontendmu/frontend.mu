@@ -27,7 +27,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
-		Configure: media.ConfigureDisk,
+		Configure: configure,
 		Routes: laravel.Routes{
 			Web:    routes.Web,
 			Health: "/up",
@@ -42,10 +42,10 @@ func Options() laravel.Options {
 			m.Web.Append(security.Headers{})
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(security.CanonicalURL{})
-			m.Web.Append(inertia.Middleware{Share: share, Version: assetVersion})
+			m.Web.Append(inertia.Middleware{Share: share})
 			m.Web.Append(seo.Defaults{})
 		},
-		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
+		Users: []laravel.UserProvider{laravel.Users[models.User](auth.ModelUsers[models.User]{})},
 		Views: resources.Views,
 
 		Drivers:    []db.Driver{sqlite.Driver},
@@ -61,12 +61,15 @@ func Options() laravel.Options {
 	}
 }
 
-// assetVersion is fixed, like assetsVersion in the Adonis inertia config, so a
-// visitor's open page keeps working when they switch between the two backends.
-func assetVersion(*web.Request) string { return "1" }
+func configure(cfg *config.Config, env *config.Env) {
+	media.ConfigureDisk(cfg, env)
+	// The Adonis database that adonis:import reads, once, at the switch-over.
+	cfg.Database.Connections = map[string]config.Connection{
+		"adonis": {URL: env.String("ADONIS_DATABASE_URL", "")},
+	}
+}
 
-// share builds the props every page receives, the same keys and shapes as the
-// Adonis Inertia middleware (app/middleware/inertia_middleware.ts).
+// share builds the props every page receives.
 func share(r *web.Request) (inertia.Props, error) {
 	settings := services.From(r)
 	session := r.Session()
@@ -92,7 +95,6 @@ func share(r *web.Request) (inertia.Props, error) {
 			"githubUsername": current.GithubUsername,
 			"hasPhone":       current.HasPhone(),
 			"roles":          roles,
-			"role":           current.Role,
 		}
 	}
 

@@ -118,7 +118,7 @@ func findOrCreate(ctx context.Context, profile *social.Profile, email string) (m
 		if err := model.Update(ctx, &user, values); err != nil {
 			return user, err
 		}
-		hasRole, err := db.Table("user_roles").WhereEq("user_id", user.ID).Exists(ctx)
+		hasRole, err := db.Table("role_user").WhereEq("user_id", user.ID).Exists(ctx)
 		if err != nil || hasRole {
 			return user, err
 		}
@@ -131,7 +131,6 @@ func findOrCreate(ctx context.Context, profile *social.Profile, email string) (m
 		Name:     cmp.Or(profile.Name, strings.Split(email, "@")[0]),
 		Email:    &email,
 		GoogleID: &profile.ID,
-		Role:     "member",
 	}
 	if profile.Avatar != "" {
 		user.AvatarURL = &profile.Avatar

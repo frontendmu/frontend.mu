@@ -1,10 +1,8 @@
 package speakers
 
 import (
-	"cmp"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -53,9 +51,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	sessions := speaker.Sessions
-	slices.SortStableFunc(sessions, func(a, b models.Session) int {
-		return cmp.Compare(eventMillis(b), eventMillis(a))
-	})
+	models.SortByMeetup(sessions)
 	profile := make([]transform.SpeakerSession, len(sessions))
 	for i := range sessions {
 		profile[i] = transform.NewSpeakerSession(&sessions[i])
@@ -92,11 +88,4 @@ func Show(r *web.Request) *web.Response {
 		"sessions": profile,
 		"canEdit":  canEdit,
 	})
-}
-
-func eventMillis(s models.Session) int64 {
-	if s.Event == nil {
-		return 0
-	}
-	return s.Event.EventDate.UnixMilli()
 }

@@ -49,7 +49,7 @@ func Dashboard(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	speakers, err := db.Table("session_speakers").CountDistinct(r, "speaker_id")
+	speakers, err := db.Table("event_session_user").CountDistinct(r, "user_id")
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -179,7 +179,7 @@ type Session struct {
 	Sponsor         *SessionSponsor  `json:"sponsor"`
 }
 
-func NewSession(s *models.Session) Session {
+func NewSession(s *models.EventSession) Session {
 	speakers := make([]SpeakerSummary, len(s.Speakers))
 	for i := range s.Speakers {
 		speakers[i] = NewSpeakerSummary(&s.Speakers[i])
@@ -217,7 +217,7 @@ type SpeakerSession struct {
 	EventDate  *string `json:"eventDate"`
 }
 
-func NewSpeakerSession(s *models.Session) SpeakerSession {
+func NewSpeakerSession(s *models.EventSession) SpeakerSession {
 	out := SpeakerSession{ID: s.ID, Title: s.Title}
 	if e := s.Event; e != nil {
 		out.EventID, out.EventSlug, out.EventTitle = &e.ID, &e.Slug, &e.Title

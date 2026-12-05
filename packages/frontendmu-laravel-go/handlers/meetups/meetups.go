@@ -28,7 +28,7 @@ var (
 	spacing = regexp.MustCompile(`\s+`)
 )
 
-func sessionsInOrder(q *model.Builder[models.Session]) *model.Builder[models.Session] {
+func sessionsInOrder(q *model.Builder[models.EventSession]) *model.Builder[models.EventSession] {
 	return q.OrderBy("order").With("speakers", "sponsor")
 }
 

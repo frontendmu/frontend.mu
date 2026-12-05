@@ -69,7 +69,6 @@ test.describe('registration', () => {
     await page.reload()
     const home = await currentPage(page)
     expect(prop(home, 'auth.user.email')).toBe(email)
-    expect(prop(home, 'auth.user.role')).toBe('member')
     expect(prop(home, 'auth.user.roles')).toEqual([{ id: expect.any(Number), name: 'member' }])
 
     // The new password works for the next login.

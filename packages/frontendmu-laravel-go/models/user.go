@@ -26,7 +26,7 @@ type User struct {
 	Email             *string
 	GithubUsername    *string
 	AvatarURL         *string `db:"avatar_url"`
-	Role              string  `db:",default"`
+	EmailVerifiedAt   *time.Time
 	Password          *string `json:"-"`
 	Title             *string
 	Bio               *string
@@ -41,13 +41,11 @@ type User struct {
 	CreatedAt         time.Time
 	UpdatedAt         *time.Time
 
-	// The users table has no remember_token column: like the Adonis session
-	// guard (useRememberMeTokens: false), nobody is remembered across sessions.
-	RememberToken *string `json:"-" db:"-"`
+	RememberToken *string `json:"-"`
 
-	Sessions []Session `model:"belongs_to_many,table=session_speakers,parent_column=speaker_id,related_column=session_id"`
-	Rsvps    []Rsvp    `model:"has_many"`
-	Roles    []Role    `model:"belongs_to_many,table=user_roles"`
+	Sessions []EventSession `model:"belongs_to_many"`
+	Rsvps    []Rsvp         `model:"has_many"`
+	Roles    []Role         `model:"belongs_to_many"`
 }
 
 func CurrentUser(ctx context.Context) *User {

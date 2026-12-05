@@ -22,7 +22,7 @@ var uuid = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 func published() *model.Builder[models.Event] {
 	return model.Query[models.Event]().
 		WhereEq("status", "published").
-		WithQuery("sessions", func(q *model.Builder[models.Session]) *model.Builder[models.Session] {
+		WithQuery("sessions", func(q *model.Builder[models.EventSession]) *model.Builder[models.EventSession] {
 			return q.OrderBy("order").With("speakers", "sponsor")
 		}).
 		With("sponsors")

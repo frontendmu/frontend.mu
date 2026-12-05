@@ -12,7 +12,7 @@ import (
 
 // member creates a member who may RSVP and cancel, with a phone number.
 func member(t *testing.T, client *laraveltest.Client, name string) models.User {
-	return userWith(t, client, models.User{Name: name, Email: new(name + "@example.test"), Phone: new("+230 5123 4567"), Role: "member"},
+	return userWith(t, client, models.User{Name: name, Email: new(name + "@example.test"), Phone: new("+230 5123 4567")},
 		"create-rsvp", "cancel-rsvp")
 }
 

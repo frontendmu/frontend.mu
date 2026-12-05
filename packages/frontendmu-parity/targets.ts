@@ -29,7 +29,7 @@ export function target(name: TargetName): Target {
   const port = name === 'adonis' ? 34301 : 34302
   const baseURL = `http://127.0.0.1:${port}`
   const database = path.join(PARITY_DIR, 'tmp', `parity-${name}.sqlite3`)
-  const prepare = `node ${shellQuote(path.join(PARITY_DIR, 'scripts', 'prepare-db.ts'))} ${shellQuote(database)}`
+  const prepare = (file: string) => `node ${shellQuote(path.join(PARITY_DIR, 'scripts', 'prepare-db.ts'))} ${shellQuote(file)}`
 
   if (name === 'adonis') {
     return {
@@ -38,7 +38,7 @@ export function target(name: TargetName): Target {
       baseURL,
       database,
       cwd: ADONIS_DIR,
-      command: `${prepare} && node ace serve --no-clear`,
+      command: `${prepare(database)} && node ace serve --no-clear`,
       env: {
         TZ: 'UTC',
         NODE_ENV: 'development',
@@ -58,15 +58,26 @@ export function target(name: TargetName): Target {
     }
   }
 
+  // Laravel Go has its own schema: prepare an Adonis copy as for the Adonis
+  // target, then migrate a fresh Go database and import that copy into it,
+  // as the switch-over does.
+  const source = path.join(PARITY_DIR, 'tmp', 'parity-go-adonis.sqlite3')
+  const fresh = `rm -f ${shellQuote(database)} ${shellQuote(database + '-wal')} ${shellQuote(database + '-shm')}`
   return {
     name,
     port,
     baseURL,
     database,
     cwd: GO_DIR,
-    // `migrate` adopts the Lucid-migrated copy with the baseline migration, as
-    // the first deploy of the Go backend will.
-    command: `${prepare} && npm run build && go build -o tmp/parity-server . && ./tmp/parity-server migrate --force && ./tmp/parity-server`,
+    command: [
+      prepare(source),
+      fresh,
+      'npm run build',
+      'go build -o tmp/parity-server .',
+      './tmp/parity-server migrate --force',
+      './tmp/parity-server adonis:import',
+      './tmp/parity-server',
+    ].join(' && '),
     env: {
       TZ: 'UTC',
       APP_ENV: 'local',
@@ -76,8 +87,9 @@ export function target(name: TargetName): Target {
       SERVER_HOST: '127.0.0.1',
       SERVER_PORT: String(port),
       DATABASE_URL: `sqlite://${database}`,
-      SESSION_DRIVER: 'cookie',
-      CACHE_STORE: 'memory',
+      ADONIS_DATABASE_URL: `sqlite://${source}`,
+      SESSION_DRIVER: 'database',
+      CACHE_STORE: 'database',
       QUEUE_CONNECTION: 'sync',
       LOG_LEVEL: 'warn',
       FEATURE_RSVP_PAST_EVENTS: 'false',

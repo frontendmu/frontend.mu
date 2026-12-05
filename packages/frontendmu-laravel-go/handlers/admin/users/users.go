@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -59,7 +58,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	counts := map[string]int{"all": all}
 	for _, role := range roles {
-		n, err := db.Table("user_roles").WhereEq("role_id", role.ID).CountDistinct(r, "user_id")
+		n, err := db.Table("role_user").WhereEq("role_id", role.ID).Count(r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -89,6 +88,7 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	models.SortByMeetup(user.Sessions)
 	roles, err := model.Query[models.Role]().With("permissions").OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
@@ -183,11 +183,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		links := make(map[int64]db.Values, len(form.RoleIDs))
-		for _, id := range form.RoleIDs {
-			links[id] = db.Values{"created_at": date.Now(ctx)}
-		}
-		_, err = model.SyncWith(ctx, &user, "roles", links)
+		_, err = model.Sync(ctx, &user, "roles", form.RoleIDs)
 		return err
 	})
 	if err != nil {

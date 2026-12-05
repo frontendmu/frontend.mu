@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -44,15 +43,7 @@ func (f *SessionForm) Rules() validation.Rules {
 	)
 }
 
-func speakerLinks(ctx context.Context, ids []string) map[string]db.Values {
-	links := make(map[string]db.Values, len(ids))
-	for _, id := range ids {
-		links[id] = db.Values{"created_at": date.Now(ctx)}
-	}
-	return links
-}
-
-func respond(r *web.Request, status int, message string, session *models.Session) *web.Response {
+func respond(r *web.Request, status int, message string, session *models.EventSession) *web.Response {
 	if err := model.Load(r, session, "speakers"); err != nil {
 		return web.Fail(err)
 	}
@@ -67,7 +58,7 @@ func Index(r *web.Request) *web.Response {
 	if denied := admin.Authorize(r, policies.CreateSession()); denied != nil {
 		return denied
 	}
-	sessions, err := model.Query[models.Session]().WhereEq("event_id", event.ID).With("speakers", "sponsor").OrderBy("order").Get(r)
+	sessions, err := model.Query[models.EventSession]().WhereEq("event_id", event.ID).With("speakers", "sponsor").OrderBy("order").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -87,7 +78,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	session := models.Session{EventID: event.ID, Title: form.Title, Description: form.Description, Order: form.Order, Kind: "talk"}
+	session := models.EventSession{EventID: event.ID, Title: form.Title, Description: form.Description, Order: form.Order, Kind: "talk"}
 	if form.Kind != nil {
 		session.Kind = *form.Kind
 	}
@@ -103,7 +94,7 @@ func Store(r *web.Request) *web.Response {
 		if len(form.SpeakerIDs.Value) == 0 {
 			return nil
 		}
-		return model.AttachWith(ctx, &session, "speakers", speakerLinks(ctx, form.SpeakerIDs.Value))
+		return model.Attach(ctx, &session, "speakers", form.SpeakerIDs.Value...)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -112,7 +103,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Show(r *web.Request) *web.Response {
-	session, err := model.FromRoute[models.Session](r, "id")
+	session, err := model.FromRoute[models.EventSession](r, "id")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -126,7 +117,7 @@ func Show(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	session, err := model.FromRoute[models.Session](r, "id")
+	session, err := model.FromRoute[models.EventSession](r, "id")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -169,7 +160,7 @@ func Update(r *web.Request) *web.Response {
 		if !form.SpeakerIDs.Present {
 			return nil
 		}
-		_, err := model.SyncWith(ctx, &session, "speakers", speakerLinks(ctx, form.SpeakerIDs.Value))
+		_, err := model.Sync(ctx, &session, "speakers", form.SpeakerIDs.Value)
 		return err
 	})
 	if err != nil {
@@ -179,7 +170,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	session, err := model.FromRoute[models.Session](r, "id")
+	session, err := model.FromRoute[models.EventSession](r, "id")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -193,7 +184,7 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func AddSpeaker(r *web.Request) *web.Response {
-	session, err := model.FromRoute[models.Session](r, "id")
+	session, err := model.FromRoute[models.EventSession](r, "id")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -204,14 +195,14 @@ func AddSpeaker(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.AttachWith(r, &session, "speakers", speakerLinks(r, []string{speaker.ID})); err != nil {
+	if err := model.Attach(r, &session, "speakers", speaker.ID); err != nil {
 		return web.Fail(err)
 	}
 	return respond(r, http.StatusOK, "Speaker added to session successfully", &session)
 }
 
 func RemoveSpeaker(r *web.Request) *web.Response {
-	session, err := model.FromRoute[models.Session](r, "id")
+	session, err := model.FromRoute[models.EventSession](r, "id")
 	if err != nil {
 		return web.Fail(err)
 	}

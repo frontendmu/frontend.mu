@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -193,7 +192,7 @@ func Edit(r *web.Request) *web.Response {
 	}
 
 	// Sessions without their sponsor, as Adonis loads them here.
-	err = model.LoadQuery(r, &event, "sessions", func(q *model.Builder[models.Session]) *model.Builder[models.Session] {
+	err = model.LoadQuery(r, &event, "sessions", func(q *model.Builder[models.EventSession]) *model.Builder[models.EventSession] {
 		return q.With("speakers").OrderBy("order")
 	})
 	if err == nil {
@@ -260,7 +259,7 @@ func AddSponsor(r *web.Request) *web.Response {
 		if _, err := model.Find[models.Sponsor](r, sponsorID); err != nil {
 			return err
 		}
-		return model.AttachWith(r, event, "sponsors", map[string]db.Values{sponsorID: {"created_at": date.Now(r)}})
+		return model.Attach(r, event, "sponsors", sponsorID)
 	})
 }
 
