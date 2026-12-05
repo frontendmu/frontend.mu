@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -17,6 +18,8 @@ import (
 	"app/handlers/sessions"
 	"app/models"
 	"app/seo"
+	"app/services"
+	"app/turnstile"
 )
 
 func Create(r *web.Request) *web.Response {
@@ -30,6 +33,7 @@ type Register struct {
 	Password        string `json:"password"`
 	ConfirmPassword string `json:"confirm_password"`
 	Next            string `json:"next"`
+	Turnstile       string `json:"cf-turnstile-response"`
 }
 
 func (f *Register) Rules() validation.Rules {
@@ -46,6 +50,12 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Register]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if passed, err := turnstile.Passed(r, form.Turnstile, "register"); err != nil || !passed {
+		if err != nil {
+			r.Report(err)
+		}
+		return web.Back().WithError("form", turnstile.Failed)
 	}
 
 	taken, err := model.Query[models.User]().WhereEq("email", form.Email).Exists(r)
@@ -66,7 +76,15 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect(sessions.SafeReturnURL(form.Next, "/")).With("success", "Account created successfully!")
+	next := web.Redirect(sessions.SafeReturnURL(form.Next, "/"))
+	if !services.SendsMail(config.From(r)) {
+		return next.With("success", "Account created successfully!")
+	}
+	// The account works already; a failed send leaves the resend button.
+	if err := auth.SendVerificationLink(r, &user); err != nil {
+		r.Report(err)
+	}
+	return next.With("success", "Account created successfully! Check your inbox to verify your email.")
 }
 
 func create(r *web.Request, form Register) (models.User, error) {

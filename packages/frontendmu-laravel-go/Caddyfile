@@ -1,3 +1,7 @@
 {$DOMAIN:localhost} {
-    reverse_proxy app:8000
+	reverse_proxy app:8000
+}
+
+www.{$DOMAIN:localhost} {
+	redir https://{$DOMAIN:localhost}{uri} permanent
 }
