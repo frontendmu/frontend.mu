@@ -2,6 +2,7 @@
 import { Head, Link, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import { computed } from 'vue'
+import TurnstileWidget from '~/components/shared/TurnstileWidget.vue'
 
 const page = usePage<Data.SharedProps>()
 const errors = computed(() => page.props.errors as Record<string, string> | undefined)
@@ -25,11 +26,11 @@ const errors = computed(() => page.props.errors as Record<string, string> | unde
         </div>
 
         <div
-          v-if="errors?.email"
+          v-if="errors && Object.keys(errors).length"
           role="alert"
           class="mb-4 px-3 py-2 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 rounded-md"
         >
-          {{ errors.email }}
+          {{ errors.form || errors.email || Object.values(errors)[0] }}
         </div>
 
         <form method="POST" action="/forgot-password" class="space-y-4">
@@ -52,6 +53,8 @@ const errors = computed(() => page.props.errors as Record<string, string> | unde
               placeholder="you@example.com"
             />
           </div>
+
+          <TurnstileWidget v-if="page.props.turnstileSiteKey" :site-key="page.props.turnstileSiteKey" action="forgot-password" />
 
           <button
             type="submit"

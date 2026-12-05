@@ -36,6 +36,7 @@ const loginHref = computed(() => `/login?next=${encodeURIComponent(page.url)}`)
 // RSVP state
 const isRsvpLoading = ref(false)
 const rsvpError = ref<string | null>(null)
+const rsvpNeedsVerification = ref(false)
 const rsvpSuccess = ref<string | null>(null)
 const showMobileRsvp = ref(false)
 const showPhoneModal = ref(false)
@@ -107,6 +108,7 @@ async function submitRsvp(phone?: string) {
 
   isRsvpLoading.value = true
   rsvpError.value = null
+  rsvpNeedsVerification.value = false
   rsvpSuccess.value = null
   phoneModalError.value = null
 
@@ -133,6 +135,7 @@ async function submitRsvp(phone?: string) {
       return
     }
 
+    rsvpNeedsVerification.value = data.code === 'EMAIL_UNVERIFIED'
     rsvpError.value = data.message || 'Failed to RSVP'
   } catch (error) {
     rsvpError.value = 'An error occurred. Please try again.'
@@ -1070,7 +1073,10 @@ const calendarEvent = computed(() => {
                   </button>
                 </div>
 
-                <p v-if="rsvpError" class="px-6 pb-5 text-[13px] text-red-500 font-medium">{{ rsvpError }}</p>
+                <p v-if="rsvpError" class="px-6 pb-5 text-[13px] text-red-500 font-medium">
+                  {{ rsvpError }}
+                  <Link v-if="rsvpNeedsVerification" href="/email/verify" class="underline">Resend the link</Link>
+                </p>
                 <p v-if="rsvpSuccess" class="px-6 pb-5 text-[13px] text-emerald-600 dark:text-emerald-400 font-medium">{{ rsvpSuccess }}</p>
               </div>
             </div>

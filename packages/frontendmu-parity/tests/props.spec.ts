@@ -65,6 +65,9 @@ const INTENDED_DIFFERENCES: Array<[RegExp, string]> = [
   [/^/, 'auth.user.role'],
   // Every page: whether the login page offers password resets (Adonis has none).
   [/^/, 'auth.providers.passwordReset'],
+  // Every page: email verification and Turnstile, which Adonis lacks.
+  [/^/, 'auth.user.mustVerifyEmail'],
+  [/^/, 'turnstileSiteKey'],
   // Adonis adds up the role counts; Laravel Go counts the users.
   [/^\/admin\/users$/, 'counts.all'],
   // The public RSVP timeline opens on a whole day, so it doesn't reveal when

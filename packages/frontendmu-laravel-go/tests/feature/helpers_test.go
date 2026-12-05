@@ -10,8 +10,13 @@ import (
 	"app/models"
 )
 
+// createUser saves user; one with an email starts verified, as every member
+// who signed up before verification did.
 func createUser(t *testing.T, client *laraveltest.Client, user models.User) models.User {
 	t.Helper()
+	if user.Email != nil && user.EmailVerifiedAt == nil {
+		user.EmailVerifiedAt = new(time.Now())
+	}
 	if err := model.Create(client.Context(), &user); err != nil {
 		t.Fatal(err)
 	}

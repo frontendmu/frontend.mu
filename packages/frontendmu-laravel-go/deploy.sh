@@ -21,4 +21,9 @@ ls -1t data/backups/coders-*.sqlite3 | tail -n +11 | xargs -r rm --
 # A failed migration stops here, with the running containers untouched.
 docker compose run --rm app migrate --force
 docker compose up -d
+# Caddy holds the Caddyfile it started with (git replaces the file, which a
+# single-file bind mount doesn't follow), so restart it when the file changed.
+if ! docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - Caddyfile; then
+	docker compose restart caddy
+fi
 docker image prune -f
