@@ -87,7 +87,7 @@ const registerHref = computed(() =>
         </div>
 
         <form method="POST" action="/login" class="space-y-4">
-          <input type="hidden" name="_csrf" :value="$page.props.auth.csrfToken" />
+          <input type="hidden" name="_token" :value="$page.props.auth.csrfToken" />
           <input v-if="nextParam" type="hidden" name="next" :value="nextParam" />
 
           <div>
@@ -108,12 +108,17 @@ const registerHref = computed(() =>
           </div>
 
           <div>
-            <label
-              for="password"
-              class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
-            >
-              Password
-            </label>
+            <div class="flex items-center justify-between mb-1">
+              <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                class="text-sm text-verse-500 hover:text-verse-600 dark:text-verse-400 dark:hover:text-verse-300"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="password"
               name="password"

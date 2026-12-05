@@ -33,7 +33,7 @@ func ConfigureDisk(cfg *config.Config, env *config.Env) {
 		return
 	}
 	cfg.Filesystems.Disks[Disk] = config.LocalDisk{
-		Root:   env.String("UPLOADS_ROOT", "../frontendmu-adonis/tmp/uploads"),
+		Root:   env.String("UPLOADS_ROOT", "storage/app/uploads"),
 		Mount:  "/uploads",
 		Public: true,
 	}

@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
@@ -69,7 +70,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if passwords.NeedsRehash(r, form.Password, *user.Password) {
-		hashed, err := passwords.Make(r, form.Password)
+		hashed, err := hash.Make(r, form.Password)
 		if err != nil {
 			return web.Fail(err)
 		}

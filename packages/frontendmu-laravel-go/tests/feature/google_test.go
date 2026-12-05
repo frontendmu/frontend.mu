@@ -5,11 +5,11 @@ import (
 
 	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/models"
-	"app/passwords"
 	"app/tests"
 )
 
@@ -96,7 +96,7 @@ func TestGoogleDoesNotClaimAccountsItCannotVouchFor(t *testing.T) {
 func TestGoogleRefusesAnAccountThatHasAPassword(t *testing.T) {
 	client := googleClient(t)
 	email := "member@example.test"
-	hashed, err := passwords.Make(client.Context(), "member-pass-1234")
+	hashed, err := hash.Make(client.Context(), "member-pass-1234")
 	if err != nil {
 		t.Fatal(err)
 	}

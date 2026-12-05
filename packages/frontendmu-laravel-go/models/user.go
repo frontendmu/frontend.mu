@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/mail"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 )
@@ -67,4 +68,10 @@ func (u *User) Avatar() *string {
 // HasPhone reports whether the user has a non-blank phone number.
 func (u *User) HasPhone() bool {
 	return u.Phone != nil && strings.TrimSpace(*u.Phone) != ""
+}
+
+// MailAddress lets mail.To send to a user. Password resets, the only mail,
+// find users by email, so Email is set.
+func (u *User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: *u.Email}
 }

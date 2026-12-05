@@ -40,7 +40,7 @@ const loginHref = computed(() =>
         </div>
 
         <form method="POST" action="/register" class="space-y-4">
-          <input type="hidden" name="_csrf" :value="$page.props.auth.csrfToken" />
+          <input type="hidden" name="_token" :value="$page.props.auth.csrfToken" />
           <input v-if="nextParam" type="hidden" name="next" :value="nextParam" />
 
           <div>

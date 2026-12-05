@@ -2,7 +2,8 @@ name: CI Laravel Go
 
 # Builds and tests the Laravel Go backend, and runs the parity suite: the same
 # browser and HTTP checks against both backends, with every Go page's Inertia
-# props and head tags compared to Adonis's. Nothing here pushes or deploys.
+# props and head tags compared to Adonis's (Go serving data imported from the
+# Adonis database). Nothing here pushes or deploys.
 on:
   pull_request:
     paths:
@@ -10,7 +11,6 @@ on:
       - packages/frontendmu-adonis/**
       - packages/frontendmu-parity/**
       - pnpm-lock.yaml
-      - .dockerignore
       - .github/workflows/ci-laravel-go.yml
   push:
     branches: [main]
@@ -19,7 +19,6 @@ on:
       - packages/frontendmu-adonis/**
       - packages/frontendmu-parity/**
       - pnpm-lock.yaml
-      - .dockerignore
       - .github/workflows/ci-laravel-go.yml
 
 concurrency:
@@ -111,8 +110,7 @@ jobs:
       - name: Build image (no push)
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: packages/frontendmu-laravel-go/Dockerfile
+          context: packages/frontendmu-laravel-go
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max

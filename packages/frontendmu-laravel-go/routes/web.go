@@ -19,6 +19,7 @@ import (
 	"app/handlers/home"
 	"app/handlers/meetups"
 	"app/handlers/pages"
+	"app/handlers/passwordresets"
 	"app/handlers/profile"
 	"app/handlers/publicapi"
 	"app/handlers/registrations"
@@ -67,6 +68,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(middleware.Throttle{Limit: rate.PerHour(20), Bucket: "register"}).Post("/register", registrations.Store)
 	route.Get("/auth/google", googleauth.Redirect)
 	route.Get("/auth/google/callback", googleauth.Callback)
+
+	guests := route.Middleware(auth.RedirectIfAuthenticated{})
+	resets := guests.Middleware(middleware.Throttle{Limit: rate.PerHour(20), Bucket: "password-reset"})
+	guests.Get("/forgot-password", passwordresets.ShowForgotPassword).Name("password.request")
+	resets.Post("/forgot-password", passwordresets.SendResetLink).Name("password.email")
+	guests.Get("/reset-password/{token}", passwordresets.ShowResetPassword).Name("password.reset")
+	resets.Post("/reset-password", passwordresets.ResetPassword).Name("password.update")
 
 	signedIn := route.Middleware(auth.Authenticate{})
 	signedIn.Get("/profile", profile.Show).Name("profile.show")

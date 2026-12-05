@@ -16,7 +16,6 @@ import (
 
 	"app/handlers/sessions"
 	"app/models"
-	"app/passwords"
 	"app/seo"
 )
 
@@ -71,7 +70,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func create(r *web.Request, form Register) (models.User, error) {
-	hashed, err := passwords.Make(r, form.Password)
+	hashed, err := hash.Make(r, form.Password)
 	if err != nil {
 		return models.User{}, err
 	}

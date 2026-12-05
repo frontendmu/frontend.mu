@@ -1,14 +1,11 @@
-# Docker build context for packages/frontendmu-adonis/Dockerfile and
-# packages/frontendmu-laravel-go/Dockerfile (which also reads the Adonis
-# package's inertia/ and public/). Only these packages and the workspace
-# manifests are needed.
+# Docker build context for packages/frontendmu-adonis/Dockerfile.
+# Only the adonis package and the workspace manifests are needed.
 *
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !.npmrc
 !packages/frontendmu-adonis
-!packages/frontendmu-laravel-go
 
 packages/frontendmu-adonis/node_modules
 packages/frontendmu-adonis/build
@@ -21,10 +18,3 @@ packages/frontendmu-adonis/database/exports
 packages/frontendmu-adonis/.env
 packages/frontendmu-adonis/.env.*
 !packages/frontendmu-adonis/.env.test
-
-packages/frontendmu-laravel-go/node_modules
-packages/frontendmu-laravel-go/public/build
-packages/frontendmu-laravel-go/public/hot
-packages/frontendmu-laravel-go/tmp
-packages/frontendmu-laravel-go/app
-packages/frontendmu-laravel-go/.env
