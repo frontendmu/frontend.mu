@@ -5,6 +5,7 @@ import './css/app.css'
 import { createApp, h } from 'vue'
 import type { DefineComponent } from 'vue'
 import { createInertiaApp } from '@inertiajs/vue3'
+import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import DefaultLayout from '~/layouts/DefaultLayout.vue'
 
 createInertiaApp({
@@ -21,17 +22,11 @@ createInertiaApp({
     return `${trimmed} · coders.mu`
   },
 
-  // Keep the head tags the Laravel Go backend renders (sent again in its `head`
-  // prop) after hydration. Adonis sends no `head` prop, so it's a no-op there.
-  serverHead: true,
-
-  // Plain import.meta.glob lookup (no backend helper) so the Laravel Go app can
-  // build this same entry.
   resolve: async (name: string) => {
-    const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue')
-    const load = pages[`./pages/${name}.vue`]
-    if (!load) throw new Error(`Page not found: ./pages/${name}.vue`)
-    const page = await load()
+    const page = await resolvePageComponent(
+      `./pages/${name}.vue`,
+      import.meta.glob<DefineComponent>('./pages/**/*.vue')
+    )
     page.default.layout = page.default.layout || DefaultLayout
     return page
   },

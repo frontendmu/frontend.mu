@@ -1,1 +1,11 @@
-../../frontendmu-adonis/public/robots.txt
+User-agent: *
+Disallow: /admin
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+Disallow: /redirect
+Disallow: /auth
+Disallow: /api
+Disallow: /user
+
+Sitemap: https://coders.mu/sitemap.xml
