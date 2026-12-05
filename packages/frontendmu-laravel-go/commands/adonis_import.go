@@ -72,12 +72,18 @@ var importSteps = []struct {
 	run  func(ctx, src context.Context) (int, error)
 }{
 	{"users", copyRows(func(u adonisUser) (string, db.Values) {
+		// Adonis members never verified their address; their accounts are
+		// trusted as they are, so they start verified.
+		var verifiedAt *time.Time
+		if u.Email != nil {
+			verifiedAt = &u.CreatedAt
+		}
 		return "users", db.Values{
-			"id": u.ID, "name": u.Name, "email": u.Email, "password": u.Password, "google_id": u.GoogleID,
-			"github_username": u.GithubUsername, "avatar_url": u.AvatarURL, "title": u.Title, "bio": u.Bio,
-			"linkedin_url": u.LinkedinURL, "twitter_url": u.TwitterURL, "website_url": u.WebsiteURL, "phone": u.Phone,
-			"featured": u.Featured, "is_organizer": u.IsOrganizer, "is_community_member": u.IsCommunityMember,
-			"created_at": u.CreatedAt, "updated_at": u.UpdatedAt,
+			"id": u.ID, "name": u.Name, "email": u.Email, "email_verified_at": verifiedAt, "password": u.Password,
+			"google_id": u.GoogleID, "github_username": u.GithubUsername, "avatar_url": u.AvatarURL, "title": u.Title,
+			"bio": u.Bio, "linkedin_url": u.LinkedinURL, "twitter_url": u.TwitterURL, "website_url": u.WebsiteURL,
+			"phone": u.Phone, "featured": u.Featured, "is_organizer": u.IsOrganizer,
+			"is_community_member": u.IsCommunityMember, "created_at": u.CreatedAt, "updated_at": u.UpdatedAt,
 		}
 	})},
 	{"role assignments", importRoles},

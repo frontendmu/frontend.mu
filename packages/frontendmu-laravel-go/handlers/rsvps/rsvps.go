@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -14,6 +15,7 @@ import (
 
 	"app/models"
 	"app/policies"
+	"app/services"
 	"app/transform"
 )
 
@@ -65,6 +67,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	} else if !allowed {
 		return message(http.StatusForbidden, "This event is not accepting RSVPs at this time.")
+	}
+	if user.AwaitsVerification() && services.SendsMail(config.From(r)) {
+		return web.JSON(map[string]string{
+			"code":    "EMAIL_UNVERIFIED",
+			"message": "Please verify your email address before you RSVP. Check your inbox for the link.",
+		}).WithStatus(http.StatusForbidden)
 	}
 
 	form, err := r.Validate[StoreRsvp]()

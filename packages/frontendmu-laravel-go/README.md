@@ -31,7 +31,9 @@ Set `PARITY_STORAGE_URL` (plus `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `
 
 ## Accounts
 
-Imported passwords keep their Adonis scrypt hashes; each becomes bcrypt at its owner's next login. Anyone who forgot their password, or never had one, uses "Forgot password?" on the login page: `/forgot-password` emails a reset link (through Resend, by the `worker` service) that sets a new password. In production the reset pages and link appear only once `MAIL_MAILER` sends real mail (not `log`). Google sign-in links an existing account by email as before.
+Imported passwords keep their Adonis scrypt hashes; each becomes bcrypt at its owner's next login. Anyone who forgot their password, or never had one, uses "Forgot password?" on the login page: `/forgot-password` emails a reset link (through Resend, by the `worker` service) that sets a new password. Google sign-in links an existing account by email as before.
+
+New members verify their email before they can RSVP: registration emails a link, `/email/verify` sends another, and a banner reminds them. Members who joined before verification existed, Google sign-ins and anyone who resets their password count as verified. Registration and password reset carry a Cloudflare Turnstile check (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`), so bots can't spend the mail quota. In production, reset and verification switch on only once `MAIL_MAILER` sends real mail (not `log`).
 
 ## Deploy
 
@@ -40,11 +42,12 @@ Imported passwords keep their Adonis scrypt hashes; each becomes bcrypt at its o
 | Variable | Value |
 |---|---|
 | `APP_KEY` | new, from `key:generate --show` (Adonis keys aren't Laravel keys, so everyone signs in again once) |
-| `APP_URL`, `DOMAIN` | `https://coders.mu`, `coders.mu` (Caddy's site address) |
+| `APP_URL`, `DOMAIN` | `https://coders.mu`, `coders.mu` (Caddy's site address; `www.` redirects to it) |
 | `DRIVE_DISK`, `R2_*`, `CDN_BASE_URL` | as in the Adonis `.env`: same buckets, so stored photo and logo URLs keep working |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | as in the Adonis `.env` (same callback path) |
 | `MAIL_MAILER`, `RESEND_API_KEY` | `log` until a sending domain is set up; then `resend` and its key |
 | `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | an address on the sending domain, `coders.mu` |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | the Turnstile widget's keys (Cloudflare dashboard → Turnstile) |
 
 Releasing to the `production` branch runs `.github/workflows/deploy-laravel-go.yml`: it pushes `ghcr.io/frontendmu/frontend.mu/laravel-go:latest` (and `:<sha>`), then runs `deploy.sh` on the server, which backs up the database to `data/backups` (`db:backup`, ten kept), migrates it and restarts the stack.
 

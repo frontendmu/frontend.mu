@@ -29,6 +29,7 @@ import (
 	"app/handlers/speakers"
 	"app/handlers/sponsors"
 	"app/handlers/team"
+	"app/handlers/verification"
 	"app/services"
 )
 
@@ -70,7 +71,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/auth/google", googleauth.Redirect)
 	route.Get("/auth/google/callback", googleauth.Callback)
 
-	if services.PasswordResets(cfg) {
+	if services.SendsMail(cfg) {
 		guests := route.Middleware(auth.RedirectIfAuthenticated{})
 		resets := guests.Middleware(middleware.Throttle{Limit: rate.PerHour(20), Bucket: "password-reset"})
 		guests.Get("/forgot-password", passwordresets.ShowForgotPassword).Name("password.request")
@@ -82,6 +83,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 	signedIn := route.Middleware(auth.Authenticate{})
 	signedIn.Get("/profile", profile.Show).Name("profile.show")
 	signedIn.Put("/profile", profile.Update).Name("profile.update")
+	if services.SendsMail(cfg) {
+		signedIn.Get("/email/verify", verification.Notice).Name("verification.notice")
+		signedIn.Post("/email/verification-notification", verification.Resend).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+		signedIn.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
+	}
 
 	route.Get("/api/events/{eventId}/rsvp/status", rsvps.Status).Where("eventId", routing.UUID)
 	signedIn.Post("/api/events/{eventId}/rsvp", rsvps.Store).Where("eventId", routing.UUID)

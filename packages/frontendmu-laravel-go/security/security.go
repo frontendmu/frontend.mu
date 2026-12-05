@@ -14,13 +14,15 @@ import (
 )
 
 const contentSecurityPolicy = "default-src 'self';" +
-	"script-src 'self' 'nonce-%s';" +
+	// Cloudflare Turnstile (registration, password reset) loads its script
+	// and runs its challenge in a frame from challenges.cloudflare.com.
+	"script-src 'self' 'nonce-%s' https://challenges.cloudflare.com;" +
 	"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;" +
 	"img-src 'self' data: blob: https://avatars.githubusercontent.com https://github.com https://lh3.googleusercontent.com https://cdn.jsdelivr.net https://images.weserv.nl https://cdn.coders.mu;" +
 	"font-src 'self' https://fonts.gstatic.com;" +
 	// Presigned PUTs go straight to the R2 endpoint.
 	"connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://*.r2.cloudflarestorage.com;" +
-	"frame-src 'none';object-src 'none';base-uri 'self';form-action 'self'"
+	"frame-src https://challenges.cloudflare.com;object-src 'none';base-uri 'self';form-action 'self'"
 
 // Headers sets the CSP (with a per-request nonce for the root view's inline
 // script and Vite tags), frame, HSTS and sniffing headers.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { usePage } from '@inertiajs/vue3'
+import { Link, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import LayoutBackdrop from '~/components/layout/LayoutBackdrop.vue'
 import SiteNavigation from '~/components/layout/Navigation.vue'
@@ -34,6 +34,20 @@ watch(
 <template>
   <LayoutBackdrop>
     <SiteNavigation />
+
+    <!-- Below the fixed menu, over the page, until the member verifies. -->
+    <div
+      v-if="page.props.auth.user?.mustVerifyEmail && !page.url.startsWith('/email/verify')"
+      class="absolute top-24 md:top-28 inset-x-0 z-40 flex justify-center px-4 pointer-events-none"
+    >
+      <div
+        role="status"
+        class="pointer-events-auto flex flex-wrap items-center justify-center gap-x-2 px-4 py-2 text-sm rounded-md shadow-sm border border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300"
+      >
+        <span>Please verify your email address to RSVP to meetups.</span>
+        <Link href="/email/verify" class="font-medium underline">Resend the link</Link>
+      </div>
+    </div>
 
     <!-- Flash notifications -->
     <Teleport to="body">

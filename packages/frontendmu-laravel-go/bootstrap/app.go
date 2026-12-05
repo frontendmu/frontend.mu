@@ -81,6 +81,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 
+	sendsMail := services.SendsMail(config.From(r))
 	var user any
 	if current := models.CurrentUser(r); current != nil {
 		roles, err := rbac.Roles(r, current.ID)
@@ -88,13 +89,14 @@ func share(r *web.Request) (inertia.Props, error) {
 			return nil, err
 		}
 		user = map[string]any{
-			"id":             current.ID,
-			"name":           current.Name,
-			"email":          current.Email,
-			"avatarUrl":      current.AvatarURL,
-			"githubUsername": current.GithubUsername,
-			"hasPhone":       current.HasPhone(),
-			"roles":          roles,
+			"id":              current.ID,
+			"name":            current.Name,
+			"email":           current.Email,
+			"avatarUrl":       current.AvatarURL,
+			"githubUsername":  current.GithubUsername,
+			"hasPhone":        current.HasPhone(),
+			"mustVerifyEmail": sendsMail && current.AwaitsVerification(),
+			"roles":           roles,
 		}
 	}
 
@@ -103,9 +105,11 @@ func share(r *web.Request) (inertia.Props, error) {
 		"auth": inertia.Always(map[string]any{
 			"isAuthenticated": user != nil,
 			"user":            user,
-			"providers":       map[string]bool{"google": settings.GoogleLogin, "passwordReset": services.PasswordResets(config.From(r))},
+			"providers":       map[string]bool{"google": settings.GoogleLogin, "passwordReset": sendsMail},
 			"csrfToken":       session.Token(),
 		}),
 		"featureFlags": map[string]bool{"rsvpPastEvents": settings.RsvpPastEvents},
+		// Empty without TURNSTILE_SITE_KEY; the forms then show no widget.
+		"turnstileSiteKey": settings.TurnstileSiteKey,
 	}, nil
 }

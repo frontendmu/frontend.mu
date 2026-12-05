@@ -70,8 +70,14 @@ func (u *User) HasPhone() bool {
 	return u.Phone != nil && strings.TrimSpace(*u.Phone) != ""
 }
 
-// MailAddress lets mail.To send to a user. Password resets, the only mail,
-// find users by email, so Email is set.
+// AwaitsVerification reports whether the member still has to confirm their
+// email address. Accounts without one have nothing to confirm.
+func (u *User) AwaitsVerification() bool {
+	return u.Email != nil && u.EmailVerifiedAt == nil
+}
+
+// MailAddress lets mail.To send to a user. Only users with an email get mail:
+// resets find them by it, and verification asks only them (AwaitsVerification).
 func (u *User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: *u.Email}
 }

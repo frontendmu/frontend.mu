@@ -2,6 +2,7 @@
 import { Head, Link, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import { computed } from 'vue'
+import TurnstileWidget from '~/components/shared/TurnstileWidget.vue'
 
 const page = usePage<Data.SharedProps>()
 const errors = computed(() => page.props.errors as Record<string, string> | undefined)
@@ -112,6 +113,8 @@ const loginHref = computed(() =>
               placeholder="••••••••"
             />
           </div>
+
+          <TurnstileWidget v-if="page.props.turnstileSiteKey" :site-key="page.props.turnstileSiteKey" action="register" />
 
           <button
             type="submit"

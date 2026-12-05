@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -82,7 +83,7 @@ func Callback(r *web.Request) *web.Response {
 		return backToLogin("An account with this email already exists. Please log in with your password first, then link your Google account from your profile.")
 	}
 	if errors.Is(err, errUnprovenEmail) {
-		if services.PasswordResets(config.From(r)) {
+		if services.SendsMail(config.From(r)) {
 			return backToLogin("An account with this email already exists. Use “Forgot password” to claim it with a link sent to that address.")
 		}
 		return backToLogin("An account with this email already exists. Ask an organizer to link it to your Google account.")
@@ -116,6 +117,9 @@ func findOrCreate(ctx context.Context, profile *social.Profile, email string) (m
 		return user, errUnprovenEmail
 	case err == nil:
 		values := db.Values{"google_id": profile.ID}
+		if user.EmailVerifiedAt == nil {
+			values["email_verified_at"] = date.Now(ctx)
+		}
 		if user.AvatarURL == nil && profile.Avatar != "" {
 			values["avatar_url"] = profile.Avatar
 		}
@@ -132,9 +136,10 @@ func findOrCreate(ctx context.Context, profile *social.Profile, email string) (m
 	}
 
 	user = models.User{
-		Name:     cmp.Or(profile.Name, strings.Split(email, "@")[0]),
-		Email:    &email,
-		GoogleID: &profile.ID,
+		Name:            cmp.Or(profile.Name, strings.Split(email, "@")[0]),
+		Email:           &email,
+		EmailVerifiedAt: new(date.Now(ctx)),
+		GoogleID:        &profile.ID,
 	}
 	if profile.Avatar != "" {
 		user.AvatarURL = &profile.Avatar

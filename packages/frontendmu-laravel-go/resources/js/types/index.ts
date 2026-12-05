@@ -13,6 +13,7 @@ export interface SharedProps extends Record<string, unknown> {
         name: string
       }>
       hasPhone: boolean
+      mustVerifyEmail: boolean
     } | null
     providers: {
       google: boolean
@@ -28,6 +29,7 @@ export interface SharedProps extends Record<string, unknown> {
   featureFlags: {
     rsvpPastEvents: boolean
   }
+  turnstileSiteKey: string
 }
 
 // UI-only types
