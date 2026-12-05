@@ -1,0 +1,15 @@
+{
+  "name": "frontendmu-parity",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Black-box parity suite run against the Adonis and Laravel Go backends",
+  "scripts": {
+    "test": "playwright test",
+    "test:adonis": "PARITY_TARGET=adonis playwright test",
+    "test:go": "PARITY_TARGET=go PARITY_REFERENCE=adonis playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  }
+}

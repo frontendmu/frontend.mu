@@ -1,0 +1,64 @@
+name: Deploy Laravel Go
+
+on:
+  push:
+    branches: [production]
+    paths:
+      - packages/frontendmu-laravel-go/**
+      - .github/workflows/deploy-laravel-go.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-laravel-go
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: packages/frontendmu-laravel-go
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/laravel-go:latest
+            ghcr.io/${{ github.repository }}/laravel-go:${{ github.sha }}
+
+  deploy:
+    needs: build-and-push
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    permissions:
+      packages: read
+
+    steps:
+      # deploy.sh backs up the database, migrates it and restarts the stack. It
+      # does nothing until switch-over.sh has run once on the server.
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: GHCR_TOKEN
+          script: |
+            set -euo pipefail
+            cd /root/frontend.mu
+            git pull --ff-only
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u github --password-stdin
+            packages/frontendmu-laravel-go/deploy.sh
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

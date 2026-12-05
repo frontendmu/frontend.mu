@@ -75,7 +75,7 @@ jobs:
             {
               echo "### Released main → production"
               echo ""
-              echo "The push to \`production\` will fire the Deploy AdonisJS workflow if the merge touched \`packages/frontendmu-adonis/**\` or the deploy workflow file itself."
+              echo "The push to \`production\` will fire the Deploy Laravel Go workflow if the merge touched \`packages/frontendmu-laravel-go/**\` or the deploy workflow file itself."
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "### No changes to release" >> "$GITHUB_STEP_SUMMARY"
