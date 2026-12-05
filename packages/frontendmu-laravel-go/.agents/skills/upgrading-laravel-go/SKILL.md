@@ -19,10 +19,17 @@ Note this starting version so you know which release sections of the upgrade gui
 
 ## 2. Upgrade `go.laravel.com`
 
-If `go.mod` does **not** have a local `replace go.laravel.com => ...` directive, bump the dependency to the latest release (or the specific version the user asked for, such as `v0.2.0`) and tidy:
+If `go.mod` does **not** have a local `replace go.laravel.com => ...` directive, bump the dependency to the latest release and tidy:
 
 ```sh
 go get go.laravel.com@latest
+go mod tidy
+```
+
+When the user asks for a specific version, such as `v0.2.0`, install that one instead:
+
+```sh
+go get go.laravel.com@v0.2.0
 go mod tidy
 ```
 
