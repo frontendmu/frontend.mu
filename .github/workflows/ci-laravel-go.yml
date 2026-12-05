@@ -1,0 +1,116 @@
+name: CI Laravel Go
+
+# Builds and tests the Laravel Go backend, and runs the parity suite: the same
+# browser and HTTP checks against both backends, with every Go page's Inertia
+# props and head tags compared to Adonis's (Go serving data imported from the
+# Adonis database). Nothing here pushes or deploys.
+on:
+  pull_request:
+    paths:
+      - packages/frontendmu-laravel-go/**
+      - packages/frontendmu-adonis/**
+      - packages/frontendmu-parity/**
+      - pnpm-lock.yaml
+      - .github/workflows/ci-laravel-go.yml
+  push:
+    branches: [main]
+    paths:
+      - packages/frontendmu-laravel-go/**
+      - packages/frontendmu-adonis/**
+      - packages/frontendmu-parity/**
+      - pnpm-lock.yaml
+      - .github/workflows/ci-laravel-go.yml
+
+concurrency:
+  group: ci-laravel-go-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/frontendmu-laravel-go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/frontendmu-laravel-go/go.mod
+          cache-dependency-path: packages/frontendmu-laravel-go/go.sum
+
+      - name: Format
+        run: test -z "$(gofmt -l $(go list -f '{{.Dir}}' ./...))"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/frontendmu-laravel-go/package-lock.json
+
+      - name: Build frontend
+        run: npm ci && npm run build
+
+      - name: Build binary
+        run: go build -o app .
+
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/frontendmu-laravel-go/go.mod
+          cache-dependency-path: packages/frontendmu-laravel-go/go.sum
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile --filter frontendmu-adonis --filter frontendmu-parity
+          npm ci --prefix packages/frontendmu-laravel-go
+
+      - name: Install Chromium
+        run: pnpm --filter frontendmu-parity exec playwright install --with-deps chromium
+
+      - name: Parity against Laravel Go, compared with Adonis
+        run: pnpm --filter frontendmu-parity test:go
+
+      - name: Parity against Adonis
+        run: pnpm --filter frontendmu-parity test:adonis
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: parity-report
+          path: |
+            packages/frontendmu-parity/playwright-report
+            packages/frontendmu-parity/test-results
+          retention-days: 7
+
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: packages/frontendmu-laravel-go
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

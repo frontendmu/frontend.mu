@@ -1,0 +1,38 @@
+# Production stack for the Laravel Go backend: the same Caddy front as the
+# Adonis stack, with its own SQLite database in ./data. Run one stack or the
+# other, never both: both bind ports 80/443.
+#
+# Switching over from packages/frontendmu-adonis: see README.md.
+x-app: &app
+  image: ghcr.io/frontendmu/frontend.mu/laravel-go:latest
+  env_file: .env
+  volumes:
+    # coders.sqlite3 (DATABASE_URL), plus the Adonis copy adonis:import reads.
+    - ./data:/app/data
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *app
+
+  # Sends queued mail (password reset links).
+  worker:
+    <<: *app
+    command: ["queue:work"]
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

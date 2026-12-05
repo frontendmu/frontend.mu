@@ -1,13 +1,9 @@
 name: Deploy AdonisJS
 
+# Laravel Go (deploy-laravel-go.yml) serves production now and Adonis is
+# frozen, so this runs only by hand, for a deliberate rollback after stopping
+# the Laravel Go stack (packages/frontendmu-laravel-go/README.md).
 on:
-  push:
-    branches: [production]
-    paths:
-      - packages/frontendmu-adonis/**
-      - pnpm-lock.yaml
-      - .dockerignore
-      - .github/workflows/deploy-adonis.yml
   workflow_dispatch:
 
 jobs:

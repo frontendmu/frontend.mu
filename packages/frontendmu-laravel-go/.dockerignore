@@ -1,0 +1,10 @@
+node_modules
+public/build
+public/hot
+tmp
+storage/logs
+storage/framework
+app
+.env
+.env.*
+!.env.example

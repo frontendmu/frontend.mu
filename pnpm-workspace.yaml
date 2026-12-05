@@ -3,6 +3,7 @@ packages:
   - "packages/frontendmu-nuxt/"
   - "packages/frontendmu-data/"
   - "packages/frontendmu-adonis/"
+  - "packages/frontendmu-parity/"
 
 # better-sqlite3 ships prebuilt binaries but still carries a binding.gyp, and
 # package managers default to `node-gyp rebuild` for any package that has one
