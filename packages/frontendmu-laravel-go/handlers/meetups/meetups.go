@@ -78,6 +78,14 @@ type Attendee struct {
 	GithubUsername *string `json:"githubUsername"`
 }
 
+// RsvpDetails prefill the RSVP dialog from the signed-in member's profile.
+type RsvpDetails struct {
+	Meal          *string `json:"meal"`
+	ContactMethod *string `json:"contactMethod"`
+	Phone         *string `json:"phone"`
+	Email         *string `json:"email"`
+}
+
 // Show renders a meetup by UUID or slug. The old site's numeric meetup ids are
 // gone for good (410), so search engines drop them faster than on a 404.
 func Show(r *web.Request) *web.Response {
@@ -133,9 +141,11 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	var userRsvp *transform.Rsvp
+	var rsvpDetails *RsvpDetails
 	canEdit := false
 	attendees := make([]Attendee, len(confirmed))
 	if user := models.CurrentUser(r); user != nil {
+		rsvpDetails = &RsvpDetails{Meal: user.MealPreference, ContactMethod: user.ContactMethod, Phone: user.Phone, Email: user.Email}
 		rsvp, err := model.Query[models.Rsvp]().
 			WhereEq("user_id", user.ID).
 			WhereEq("event_id", event.ID).
@@ -185,6 +195,7 @@ func Show(r *web.Request) *web.Response {
 	return inertia.Render("meetups/show", inertia.Props{
 		"meetup":       transform.NewEventDetail(&event),
 		"userRsvp":     userRsvp,
+		"rsvpDetails":  rsvpDetails,
 		"rsvpCount":    len(confirmed),
 		"canEdit":      canEdit,
 		"attendees":    attendees,

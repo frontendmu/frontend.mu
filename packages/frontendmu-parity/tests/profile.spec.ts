@@ -19,6 +19,8 @@ test.describe('profile', () => {
       websiteUrl: null,
       roles: [{ id: expect.any(Number), name: 'member' }],
       phone: null,
+      mealPreference: null,
+      contactMethod: null,
     })
     expect(prop(profile, 'rsvpMeetups')).toEqual([])
   })
@@ -30,6 +32,8 @@ test.describe('profile', () => {
     await page.locator('#name').fill('Parity Renamed')
     await page.locator('#githubUsername').fill('parity-gh')
     await page.locator('#phone').fill('+230 5000 1111')
+    await page.locator('#contactMethod').selectOption('phone')
+    await page.locator('#mealPreference').selectOption('veg')
     await page.getByRole('button', { name: 'Update Profile' }).click()
     await expect(page.getByText('Profile updated successfully!')).toBeVisible()
 
@@ -39,7 +43,8 @@ test.describe('profile', () => {
     expect(prop(profile, 'user.githubUsername')).toBe('parity-gh')
     expect(prop(profile, 'user.avatarUrl')).toBe('https://avatars.githubusercontent.com/parity-gh')
     expect(prop(profile, 'user.phone')).toBe('+230 5000 1111')
-    expect(prop(profile, 'auth.user.hasPhone')).toBe(true)
+    expect(prop(profile, 'user.contactMethod')).toBe('phone')
+    expect(prop(profile, 'user.mealPreference')).toBe('veg')
   })
 
   test('rejects an invalid phone number', async ({ page }) => {

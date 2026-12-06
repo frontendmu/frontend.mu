@@ -27,6 +27,8 @@ type User struct {
 	WebsiteURL     *string     `json:"websiteUrl"`
 	Roles          []rbac.Role `json:"roles"`
 	Phone          *string     `json:"phone"`
+	MealPreference *string     `json:"mealPreference"`
+	ContactMethod  *string     `json:"contactMethod"`
 }
 
 type rsvpMeetup struct {
@@ -73,6 +75,8 @@ func Show(r *web.Request) *web.Response {
 			WebsiteURL:     user.WebsiteURL,
 			Roles:          roles,
 			Phone:          user.Phone,
+			MealPreference: user.MealPreference,
+			ContactMethod:  user.ContactMethod,
 		},
 		"rsvpMeetups": meetups,
 	})
@@ -88,9 +92,12 @@ type UpdateProfile struct {
 	TwitterURL     *string `json:"twitterUrl"`
 	WebsiteURL     *string `json:"websiteUrl"`
 	Phone          *string `json:"phone"`
+	MealPreference *string `json:"mealPreference"`
+	ContactMethod  *string `json:"contactMethod"`
 }
 
 func (f *UpdateProfile) Rules() validation.Rules {
+	byPhone := f.ContactMethod != nil && *f.ContactMethod == "phone"
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.GithubUsername, rule.Max(100)),
@@ -98,7 +105,9 @@ func (f *UpdateProfile) Rules() validation.Rules {
 		rule.Field(&f.LinkedinURL, rule.URL, rule.Max(500)),
 		rule.Field(&f.TwitterURL, rule.URL, rule.Max(500)),
 		rule.Field(&f.WebsiteURL, rule.URL, rule.Max(500)),
-		rule.Field(&f.Phone, models.PhoneRules...),
+		rule.Field(&f.Phone, append([]validation.Rule{rule.When(byPhone, rule.Required)}, models.PhoneRules...)...),
+		rule.Field(&f.MealPreference, rule.In(models.Meals...)),
+		rule.Field(&f.ContactMethod, rule.In(models.ContactMethods...)),
 	)
 }
 
@@ -116,6 +125,8 @@ func Update(r *web.Request) *web.Response {
 		"twitter_url":     form.TwitterURL,
 		"website_url":     form.WebsiteURL,
 		"phone":           form.Phone,
+		"meal_preference": form.MealPreference,
+		"contact_method":  form.ContactMethod,
 	}); err != nil {
 		return web.Fail(err)
 	}

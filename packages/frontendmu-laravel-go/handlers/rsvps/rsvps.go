@@ -48,12 +48,45 @@ func active(ctx context.Context, userID, eventID string) (models.Rsvp, error) {
 		First(ctx)
 }
 
-type StoreRsvp struct {
-	Phone *string `json:"phone"`
+// Details are the answers the RSVP dialog collects: a meal for the caterers,
+// and how organizers reach the member before the meetup.
+type Details struct {
+	Meal          string  `json:"meal"`
+	ContactMethod string  `json:"contactMethod"`
+	Phone         *string `json:"phone"`
 }
 
-func (f *StoreRsvp) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Phone, models.PhoneRules...))
+func (f *Details) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Meal, rule.Required, rule.In(models.Meals...)),
+		rule.Field(&f.ContactMethod, rule.Required, rule.In(models.ContactMethods...)),
+		rule.Field(&f.Phone, models.PhoneRules...),
+	)
+}
+
+// details validates the dialog's answers. A non-nil response is the error to
+// send. A phone the request leaves out is the one already on the profile.
+func details(r *web.Request, user *models.User) (Details, *web.Response) {
+	form, err := r.Validate[Details]()
+	if err != nil {
+		return Details{}, web.Fail(err)
+	}
+	switch {
+	case form.ContactMethod == "email" && (user.Email == nil || *user.Email == ""):
+		return Details{}, web.Invalid("contactMethod", "Your account has no email address, so choose phone.")
+	case form.ContactMethod == "phone" && form.Phone == nil && !user.HasPhone():
+		return Details{}, web.Invalid("phone", "Add a phone number so organizers can reach you.")
+	}
+	return form, nil
+}
+
+// remember saves the answers on the member's profile, to prefill their next RSVP.
+func remember(ctx context.Context, user *models.User, form Details) error {
+	values := db.Values{"meal_preference": form.Meal, "contact_method": form.ContactMethod}
+	if form.Phone != nil {
+		values["phone"] = *form.Phone
+	}
+	return model.Update(ctx, user, values)
 }
 
 func Store(r *web.Request) *web.Response {
@@ -75,28 +108,9 @@ func Store(r *web.Request) *web.Response {
 		}).WithStatus(http.StatusForbidden)
 	}
 
-	form, err := r.Validate[StoreRsvp]()
-	if invalid, ok := err.(*web.InputError); ok {
-		// The phone modal shows errors.phone, so send it as one message.
-		first := invalid.Fields[0].Messages[0]
-		return web.JSON(map[string]any{"message": first, "errors": map[string]string{"phone": first}}).
-			WithStatus(http.StatusUnprocessableEntity)
-	}
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if !user.HasPhone() {
-		if form.Phone == nil {
-			return web.JSON(map[string]any{
-				"code":    "PHONE_REQUIRED",
-				"message": "Please add a phone number before RSVPing so we know you’re a real human.",
-				"errors":  map[string]string{"phone": "A phone number is required to RSVP."},
-			}).WithStatus(http.StatusUnprocessableEntity)
-		}
-		if err := model.Update(r, user, db.Values{"phone": *form.Phone}); err != nil {
-			return web.Fail(err)
-		}
+	form, invalid := details(r, user)
+	if invalid != nil {
+		return invalid
 	}
 
 	existing, err := model.Query[models.Rsvp]().WhereEq("user_id", user.ID).WhereEq("event_id", event.ID).First(r)
@@ -108,7 +122,10 @@ func Store(r *web.Request) *web.Response {
 			if err != nil {
 				return err
 			}
-			return model.Update(ctx, &existing, db.Values{"status": status})
+			if err := model.Update(ctx, &existing, db.Values{"status": status, "meal": form.Meal}); err != nil {
+				return err
+			}
+			return remember(ctx, user, form)
 		})
 		if err != nil {
 			return web.Fail(err)
@@ -130,8 +147,11 @@ func Store(r *web.Request) *web.Response {
 		if err != nil {
 			return models.Rsvp{}, err
 		}
-		rsvp := models.Rsvp{UserID: user.ID, EventID: event.ID, Status: status}
-		return rsvp, model.Create(ctx, &rsvp)
+		rsvp := models.Rsvp{UserID: user.ID, EventID: event.ID, Status: status, Meal: &form.Meal}
+		if err := model.Create(ctx, &rsvp); err != nil {
+			return rsvp, err
+		}
+		return rsvp, remember(ctx, user, form)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -142,6 +162,46 @@ func Store(r *web.Request) *web.Response {
 		text = "The event is full. You have been added to the waitlist."
 	}
 	return web.Created(map[string]any{"message": text, "rsvp": transform.NewRsvp(&rsvp)})
+}
+
+// Update changes the answers on the member's RSVP. Only while the meetup takes
+// RSVPs, so the caterers' numbers settle once RSVPs close.
+func Update(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	event, err := model.FromRoute[models.Event](r, "eventId")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if allowed, err := auth.Can(r, policies.RsvpToEvent(&event)); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return message(http.StatusForbidden, "RSVPs for this event can no longer be changed.")
+	}
+
+	form, invalid := details(r, user)
+	if invalid != nil {
+		return invalid
+	}
+
+	rsvp, err := active(r, user.ID, event.ID)
+	if db.IsNotFound(err) {
+		return message(http.StatusNotFound, "RSVP not found.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Update(ctx, &rsvp, db.Values{"meal": form.Meal}); err != nil {
+			return err
+		}
+		return remember(ctx, user, form)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"message": "Your RSVP details have been updated.", "rsvp": transform.NewRsvp(&rsvp)})
 }
 
 // seatFor locks the meetup and returns "confirmed" while it has a free seat

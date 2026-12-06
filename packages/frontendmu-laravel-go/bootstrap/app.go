@@ -94,7 +94,6 @@ func share(r *web.Request) (inertia.Props, error) {
 			"email":           current.Email,
 			"avatarUrl":       current.AvatarURL,
 			"githubUsername":  current.GithubUsername,
-			"hasPhone":        current.HasPhone(),
 			"mustVerifyEmail": sendsMail && current.AwaitsVerification(),
 			"roles":           roles,
 		}

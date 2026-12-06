@@ -3,6 +3,7 @@
  * (and a few handler-local ones). Keep them in step when a DTO changes.
  */
 import type { SharedProps as AppSharedProps } from './index'
+import type { ContactMethod, Meal } from '~/constants'
 
 type Nullable<T> = T | null
 
@@ -143,6 +144,7 @@ export namespace Data {
     id: string
     status: 'confirmed' | 'waitlist' | 'cancelled'
     notes: Nullable<string>
+    meal: Nullable<Meal>
     createdAt: string
   }
 
@@ -165,6 +167,16 @@ export namespace Data {
     websiteUrl: Nullable<string>
     roles: Array<{ id: number; name: string }>
     phone: Nullable<string>
+    mealPreference: Nullable<Meal>
+    contactMethod: Nullable<ContactMethod>
+  }
+
+  /** The signed-in member's saved answers, prefilling the RSVP dialog. */
+  export interface RsvpDetails {
+    meal: Nullable<Meal>
+    contactMethod: Nullable<ContactMethod>
+    phone: Nullable<string>
+    email: Nullable<string>
   }
 
   export interface AdminUser {

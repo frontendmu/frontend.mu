@@ -201,6 +201,8 @@ type AttendeeUser struct {
 	Email          *string `json:"email"`
 	GithubUsername *string `json:"githubUsername"`
 	AvatarURL      *string `json:"avatarUrl"`
+	Phone          *string `json:"phone"`
+	ContactMethod  *string `json:"contactMethod"`
 }
 
 // AdminAttendee is AdminAttendeeTransformer's toObject.
@@ -208,6 +210,7 @@ type AdminAttendee struct {
 	RsvpID   string        `json:"rsvpId"`
 	Status   string        `json:"status"`
 	Notes    *string       `json:"notes"`
+	Meal     *string       `json:"meal"`
 	RsvpedAt string        `json:"rsvpedAt"`
 	User     *AttendeeUser `json:"user"`
 }
@@ -215,9 +218,12 @@ type AdminAttendee struct {
 func AdminAttendees(rsvps []models.Rsvp) []AdminAttendee {
 	out := make([]AdminAttendee, len(rsvps))
 	for i, r := range rsvps {
-		out[i] = AdminAttendee{RsvpID: r.ID, Status: r.Status, Notes: r.Notes, RsvpedAt: ISOTime(r.CreatedAt)}
+		out[i] = AdminAttendee{RsvpID: r.ID, Status: r.Status, Notes: r.Notes, Meal: r.Meal, RsvpedAt: ISOTime(r.CreatedAt)}
 		if u := r.User; u != nil {
-			out[i].User = &AttendeeUser{ID: u.ID, Name: u.Name, Email: u.Email, GithubUsername: u.GithubUsername, AvatarURL: u.Avatar()}
+			out[i].User = &AttendeeUser{
+				ID: u.ID, Name: u.Name, Email: u.Email, GithubUsername: u.GithubUsername, AvatarURL: u.Avatar(),
+				Phone: u.Phone, ContactMethod: u.ContactMethod,
+			}
 		}
 	}
 	return out

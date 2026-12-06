@@ -23,7 +23,7 @@ This is the coders.mu meetup site: a full-stack Laravel for Go application with 
 - Vet Go: `go vet ./...`
 - Format Go: `gofmt -w .`
 - Build frontend assets: `npm run build` (or `npm run dev` while developing)
-- Parity suite (both backends): `pnpm --filter frontendmu-parity test:go`
+- Browser and HTTP checks: `pnpm --filter frontendmu-parity test:go`
 
 ## Conventions
 

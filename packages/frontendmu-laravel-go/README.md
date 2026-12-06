@@ -14,12 +14,13 @@ go run . adonis:import          # copies tmp/adonis.sqlite3 (ADONIS_DATABASE_URL
 go run .                        # http://localhost:8000
 ```
 
-`go test ./...` runs the Go tests. The parity suite in `packages/frontendmu-parity` runs the same browser and HTTP checks against both backends and compares every page's Inertia props and head tags:
+`go test ./...` runs the Go tests. The browser and HTTP checks in `packages/frontendmu-parity` run against a Laravel Go server on a fresh copy of the seed data:
 
 ```sh
-pnpm --filter frontendmu-parity test:go      # Laravel Go, compared with Adonis
-pnpm --filter frontendmu-parity test:adonis  # Adonis
+pnpm --filter frontendmu-parity test:go
 ```
+
+The suite was written to prove parity with the Adonis app. Adonis is retired, and the Go app now differs from it on purpose (the RSVP details dialog, for one), so runs no longer compare the two. `PARITY_REFERENCE=adonis` still compares the pages neither app has changed.
 
 Set `PARITY_STORAGE_URL` (plus `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) to run the Go target's uploads against an S3-compatible bucket, such as R2 or a local MinIO serving `PARITY_STORAGE_URL` publicly.
 

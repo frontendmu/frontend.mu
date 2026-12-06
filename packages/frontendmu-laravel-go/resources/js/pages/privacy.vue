@@ -29,6 +29,11 @@
             your account so we can manage attendance.
           </p>
           <p>
+            RSVPing also asks for a meal preference and how organizers should reach you (your email
+            or a phone number). Both are saved to your profile to prefill your next RSVP, and you can
+            change them there.
+          </p>
+          <p>
             We don't run third-party advertising or behavioural tracking on the site. We use
             standard server logs (IP, user agent, request path) for short-term debugging and abuse
             mitigation.
@@ -40,7 +45,9 @@
           <p>
             Your name and photo appear on attendee lists and (if you spoke at a meetup) on the
             relevant session page. Your email is only used to contact you about the meetup you
-            RSVP'd to or, occasionally, about community announcements.
+            RSVP'd to or, occasionally, about community announcements. Only organizers see your
+            phone number and meal preference: the phone to remind you about a meetup you RSVP'd to,
+            the meal to give the hosts catering numbers (counts only, never names).
           </p>
         </section>
 

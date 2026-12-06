@@ -93,6 +93,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Get("/api/events/{eventId}/rsvp/status", rsvps.Status).Where("eventId", routing.UUID)
 	signedIn.Post("/api/events/{eventId}/rsvp", rsvps.Store).Where("eventId", routing.UUID)
+	signedIn.Patch("/api/events/{eventId}/rsvp", rsvps.Update).Where("eventId", routing.UUID)
 	signedIn.Delete("/api/events/{eventId}/rsvp", rsvps.Destroy).Where("eventId", routing.UUID)
 
 	backOffice(signedIn)
