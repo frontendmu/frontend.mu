@@ -81,3 +81,33 @@ func (u *User) AwaitsVerification() bool {
 func (u *User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: *u.Email}
 }
+
+var (
+	_ auth.Authenticatable = User{}
+	_ auth.MustVerifyEmail = User{}
+)
+
+func (u User) AuthIdentifier() string { return u.ID }
+
+func (u User) AuthPassword() string {
+	if u.Password == nil {
+		return ""
+	}
+	return *u.Password
+}
+
+func (u User) AuthRememberToken() string {
+	if u.RememberToken == nil {
+		return ""
+	}
+	return *u.RememberToken
+}
+
+func (u User) HasVerifiedEmail() bool { return u.EmailVerifiedAt != nil }
+
+func (u User) EmailForVerification() string {
+	if u.Email == nil {
+		return ""
+	}
+	return *u.Email
+}
