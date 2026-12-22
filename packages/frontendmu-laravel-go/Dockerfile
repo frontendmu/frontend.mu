@@ -34,6 +34,7 @@ COPY --from=server /out/storage ./storage
 COPY --from=server /out/data ./data
 COPY --from=assets /app/public/build ./public/build
 COPY public/favicon.svg public/noise.svg public/robots.txt ./public/
+COPY public/.well-known ./public/.well-known
 COPY database/data ./database/data
 
 ENV APP_ENV=production \
