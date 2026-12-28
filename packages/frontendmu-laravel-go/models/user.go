@@ -21,6 +21,13 @@ var PhoneRules = []validation.Rule{
 	rule.Regex(`[0-9].*[0-9].*[0-9].*[0-9].*[0-9]`),
 }
 
+// Meals answer the RSVP meal question: veg, non-veg or no food.
+var Meals = []string{"veg", "non_veg", "no_food"}
+
+// ContactMethods are how organizers reach a member before a meetup: the
+// account's email address, or the phone number (WhatsApp).
+var ContactMethods = []string{"email", "phone"}
+
 type User struct {
 	ID                string `db:",uuid"`
 	Name              string
@@ -35,6 +42,8 @@ type User struct {
 	TwitterURL        *string `db:"twitter_url"`
 	WebsiteURL        *string `db:"website_url"`
 	Phone             *string
+	MealPreference    *string
+	ContactMethod     *string
 	Featured          bool
 	IsOrganizer       bool
 	IsCommunityMember bool

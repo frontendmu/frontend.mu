@@ -14,6 +14,7 @@ import AdminStatGrid from '~/components/admin/ui/AdminStatGrid.vue'
 import AdminEmptyState from '~/components/admin/ui/AdminEmptyState.vue'
 import RsvpTimelineChart from '~/components/admin/RsvpTimelineChart.vue'
 import { formatEventDate } from '~/utils/date'
+import { mealLabel, type ContactMethod, type Meal } from '~/constants'
 
 type RsvpStatus = 'confirmed' | 'waitlist' | 'cancelled'
 type StatusFilter = 'all' | RsvpStatus
@@ -22,13 +23,16 @@ interface Attendee {
   rsvpId: string
   status: RsvpStatus
   notes: string | null
+  meal: Meal | null
   rsvpedAt: string | null
   user: {
     id: string
     name: string
-    email: string
+    email: string | null
     githubUsername: string | null
     avatarUrl: string | null
+    phone: string | null
+    contactMethod: ContactMethod | null
   } | null
 }
 
@@ -46,6 +50,12 @@ interface Props {
     confirmed: number
     waitlist: number
     cancelled: number
+  }
+  mealCounts: {
+    veg: number
+    non_veg: number
+    no_food: number
+    unanswered: number
   }
   timeline: Timeline
 }
@@ -69,7 +79,8 @@ const filtered = computed(() => {
     if (!a.user) return false
     return (
       a.user.name.toLowerCase().includes(q) ||
-      a.user.email.toLowerCase().includes(q) ||
+      (a.user.email?.toLowerCase().includes(q) ?? false) ||
+      (a.user.phone?.includes(q) ?? false) ||
       (a.user.githubUsername?.toLowerCase().includes(q) ?? false)
     )
   })
@@ -81,6 +92,34 @@ const stats = computed(() => [
   { label: 'Waitlist', value: props.counts.waitlist, tone: 'warning' as const },
   { label: 'Cancelled', value: props.counts.cancelled, tone: 'danger' as const },
 ])
+
+const mealStats = computed(() => [
+  { label: 'Veg', value: props.mealCounts.veg },
+  { label: 'Non-veg', value: props.mealCounts.non_veg },
+  { label: 'No food', value: props.mealCounts.no_food },
+  { label: 'Not answered', value: props.mealCounts.unanswered, tone: 'warning' as const },
+])
+
+// WhatsApp needs the country code without its + or 00. Local Mauritian numbers
+// (up to 8 digits) get 230.
+function whatsappHref(phone: string) {
+  let digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  else if (!phone.trim().startsWith('+') && digits.length <= 8) digits = `230${digits}`
+  return `https://wa.me/${digits}`
+}
+
+/** The attendee's email and phone, the way they asked to be reached first. */
+function contactChannels(user: NonNullable<Attendee['user']>) {
+  const channels: Array<{ label: string; href: string; preferred: boolean }> = []
+  if (user.phone) {
+    channels.push({ label: user.phone, href: whatsappHref(user.phone), preferred: user.contactMethod === 'phone' })
+  }
+  if (user.email) {
+    channels.push({ label: user.email, href: `mailto:${user.email}`, preferred: user.contactMethod === 'email' })
+  }
+  return channels.sort((a, b) => Number(b.preferred) - Number(a.preferred))
+}
 
 const filterChips = computed(() => [
   { key: 'all', label: 'All', count: props.counts.total },
@@ -107,12 +146,24 @@ function formatRsvpedAt(iso: string | null) {
   })
 }
 
+/**
+ * Members choose their names, so a cell must never run as a spreadsheet formula. Always quoted,
+ * since some spreadsheets split on semicolons.
+ */
+function csvCell(cell: string) {
+  const value = /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell
+  return `"${value.replace(/"/g, '""')}"`
+}
+
 function exportCsv() {
   const rows = [
-    ['Name', 'Email', 'GitHub', 'Status', 'RSVP’ed at', 'Notes'],
+    ['Name', 'Email', 'Phone', 'Reach by', 'Meal', 'GitHub', 'Status', 'RSVP’ed at', 'Notes'],
     ...props.attendees.map((a) => [
       a.user?.name ?? '',
       a.user?.email ?? '',
+      a.user?.phone ?? '',
+      a.user?.contactMethod ?? '',
+      mealLabel(a.meal) ?? '',
       a.user?.githubUsername ?? '',
       a.status,
       a.rsvpedAt ?? '',
@@ -120,14 +171,7 @@ function exportCsv() {
     ]),
   ]
   const csv = rows
-    .map((row) =>
-      row
-        .map((cell) => {
-          const value = String(cell ?? '')
-          return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
-        })
-        .join(',')
-    )
+    .map((row) => row.map(csvCell).join(','))
     .join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -197,6 +241,14 @@ function exportCsv() {
       />
     </AdminCard>
 
+    <AdminCard
+      title="Catering"
+      description="Meal choices of confirmed attendees, to send to the hosts."
+      class="mb-6"
+    >
+      <AdminStatGrid :stats="mealStats" />
+    </AdminCard>
+
     <div class="flex flex-col gap-4 mb-4 lg:flex-row lg:items-center lg:justify-between">
       <AdminFilterChips
         v-model="statusFilter"
@@ -206,7 +258,7 @@ function exportCsv() {
       <div class="lg:w-72">
         <AdminSearchInput
           v-model="search"
-          placeholder="Search name, email or GitHub"
+          placeholder="Search name, email, phone or GitHub"
           label="Search attendees"
         />
       </div>
@@ -217,9 +269,10 @@ function exportCsv() {
         v-if="filtered.length"
         :columns="[
           { label: 'Attendee' },
-          { label: 'Email' },
+          { label: 'Contact' },
           { label: 'GitHub' },
           { label: 'Status' },
+          { label: 'Meal' },
           { label: 'RSVP’ed at' },
           { label: 'Notes' },
         ]"
@@ -242,11 +295,18 @@ function exportCsv() {
             </div>
           </td>
           <td class="px-5 py-3 text-sm text-verse-700 dark:text-verse-300">
-            <a
-              v-if="attendee.user?.email"
-              :href="`mailto:${attendee.user.email}`"
-              class="hover:underline decoration-coral-strong decoration-2 underline-offset-4"
-            >{{ attendee.user.email }}</a>
+            <template v-if="attendee.user && (attendee.user.email || attendee.user.phone)">
+              <div v-for="channel in contactChannels(attendee.user)" :key="channel.href" class="flex items-center gap-2">
+                <a
+                  :href="channel.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :class="channel.preferred ? 'font-medium' : 'text-verse-500 dark:text-verse-400'"
+                  class="hover:underline decoration-coral-strong decoration-2 underline-offset-4"
+                >{{ channel.label }}</a>
+                <AdminBadge v-if="channel.preferred" tone="success">preferred</AdminBadge>
+              </div>
+            </template>
             <span v-else class="text-verse-400 dark:text-verse-500">—</span>
           </td>
           <td class="px-5 py-3 text-sm text-verse-700 dark:text-verse-300">
@@ -261,6 +321,10 @@ function exportCsv() {
           </td>
           <td class="px-5 py-3">
             <AdminBadge :tone="statusTone(attendee.status)" dot>{{ attendee.status }}</AdminBadge>
+          </td>
+          <td class="px-5 py-3 text-sm text-verse-700 dark:text-verse-300 whitespace-nowrap">
+            <span v-if="attendee.meal">{{ mealLabel(attendee.meal) }}</span>
+            <span v-else class="text-verse-400 dark:text-verse-500">—</span>
           </td>
           <td class="px-5 py-3 text-sm text-verse-600 dark:text-verse-300 whitespace-nowrap">
             {{ formatRsvpedAt(attendee.rsvpedAt) }}

@@ -120,6 +120,7 @@ type Rsvp struct {
 	EventID   string
 	Status    string
 	Notes     *string
+	Meal      *string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 

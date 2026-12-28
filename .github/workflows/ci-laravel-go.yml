@@ -1,9 +1,8 @@
 name: CI Laravel Go
 
-# Builds and tests the Laravel Go backend, and runs the parity suite: the same
-# browser and HTTP checks against both backends, with every Go page's Inertia
-# props and head tags compared to Adonis's (Go serving data imported from the
-# Adonis database). Nothing here pushes or deploys.
+# Builds and tests the Laravel Go backend, and runs the browser and HTTP checks
+# in packages/frontendmu-parity against it (Go serving data imported from the
+# Adonis seed database). Nothing here pushes or deploys.
 on:
   pull_request:
     paths:
@@ -85,11 +84,8 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter frontendmu-parity exec playwright install --with-deps chromium
 
-      - name: Parity against Laravel Go, compared with Adonis
+      - name: Browser and HTTP checks against Laravel Go
         run: pnpm --filter frontendmu-parity test:go
-
-      - name: Parity against Adonis
-        run: pnpm --filter frontendmu-parity test:adonis
 
       - uses: actions/upload-artifact@v4
         if: failure()

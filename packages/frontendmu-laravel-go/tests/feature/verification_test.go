@@ -34,7 +34,7 @@ func TestNewMembersVerifyTheirEmailBeforeTheyRsvp(t *testing.T) {
 
 	client.Get("/").AssertProp("auth.user.mustVerifyEmail", true)
 	client.Get("/email/verify").AssertInertia("auth/verify-email").AssertProp("email", "newcomer@example.test")
-	client.PostJSON("/api/events/"+event.ID+"/rsvp", map[string]any{"phone": "+230 5123 4567"}).
+	client.PostJSON("/api/events/"+event.ID+"/rsvp", map[string]any{"meal": "veg", "contactMethod": "phone", "phone": "+230 5123 4567"}).
 		AssertStatus(http.StatusForbidden).
 		AssertJSONPath("code", "EMAIL_UNVERIFIED")
 
@@ -46,7 +46,7 @@ func TestNewMembersVerifyTheirEmailBeforeTheyRsvp(t *testing.T) {
 
 	client.Get("/").AssertProp("auth.user.mustVerifyEmail", false)
 	client.Get("/email/verify").AssertRedirect("/")
-	client.PostJSON("/api/events/"+event.ID+"/rsvp", map[string]any{"phone": "+230 5123 4567"}).
+	client.PostJSON("/api/events/"+event.ID+"/rsvp", map[string]any{"meal": "veg", "contactMethod": "phone", "phone": "+230 5123 4567"}).
 		AssertCreated().
 		AssertJSONPath("rsvp.status", "confirmed")
 }
@@ -121,5 +121,5 @@ func TestNoVerificationWhileProductionWritesMailToTheLog(t *testing.T) {
 		t.Fatalf("queued %d verification emails, want none", len(sent))
 	}
 	client.Get("/").AssertProp("auth.user.mustVerifyEmail", false)
-	client.PostJSON("/api/events/"+event.ID+"/rsvp", map[string]any{"phone": "+230 5123 4567"}).AssertCreated()
+	client.PostJSON("/api/events/"+event.ID+"/rsvp", map[string]any{"meal": "veg", "contactMethod": "email"}).AssertCreated()
 }

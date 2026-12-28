@@ -348,9 +348,10 @@ type Rsvp struct {
 	ID        string  `json:"id"`
 	Status    string  `json:"status"`
 	Notes     *string `json:"notes"`
+	Meal      *string `json:"meal"`
 	CreatedAt string  `json:"createdAt"`
 }
 
 func NewRsvp(r *models.Rsvp) Rsvp {
-	return Rsvp{ID: r.ID, Status: r.Status, Notes: r.Notes, CreatedAt: ISOTime(r.CreatedAt)}
+	return Rsvp{ID: r.ID, Status: r.Status, Notes: r.Notes, Meal: r.Meal, CreatedAt: ISOTime(r.CreatedAt)}
 }
