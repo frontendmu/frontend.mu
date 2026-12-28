@@ -64,12 +64,15 @@ const form = useForm(fields(props.user))
 // Send only what changed: RSVPing saves some of these too, and Back shows this
 // form as it was before that.
 function handleSubmit() {
+  const sent: Record<string, string> = form.data()
   form
     .transform((data) => Object.fromEntries(Object.entries(data).filter(([field, value]) => value !== saved[field])))
     .put('/profile', {
       onSuccess: (page) => {
         saved = fields(page.props.user as Data.User)
-        Object.assign(form, saved)
+        // Keep what the member typed while this was saving.
+        const typed = Object.entries(form.data()).filter(([field, value]) => value !== sent[field])
+        Object.assign(form, saved, Object.fromEntries(typed))
       },
     })
 }

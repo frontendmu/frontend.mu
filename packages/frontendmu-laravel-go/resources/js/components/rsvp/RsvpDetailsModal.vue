@@ -64,6 +64,16 @@ function requestClose() {
   if (!props.loading) emit('close')
 }
 
+// Only a click that also began on the backdrop closes the dialog, not a text
+// selection dragged past its edge.
+let pressedBackdrop = false
+function onPointerDown(event: PointerEvent) {
+  pressedBackdrop = event.target === dialog.value
+}
+function onBackdropClick() {
+  if (pressedBackdrop) requestClose()
+}
+
 // Browsers close a dialog on a second Escape, whatever the page says.
 function onClosed() {
   if (!props.open) return
@@ -99,7 +109,8 @@ const optionClass = (selected: boolean) => [
     class="rsvp-dialog w-full max-w-full md:max-w-md max-h-dvh overflow-y-auto overscroll-contain bg-transparent mb-0! md:mb-auto!"
     @cancel.prevent="requestClose"
     @close="onClosed"
-    @click.self="requestClose"
+    @pointerdown="onPointerDown"
+    @click.self="onBackdropClick"
   >
     <div
       class="bg-white dark:bg-verse-950 border border-gray-200 dark:border-verse-800 rounded-t-2xl md:rounded-2xl shadow-2xl"

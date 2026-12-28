@@ -67,6 +67,7 @@ const contactSummary = computed(() => {
 // RSVPs close when the meetup's day starts, but members can still give up their seat that day.
 const canCancel = computed(() => {
   if (!props.meetup || !hasRsvp.value) return false
+  if (props.canRsvp) return true
   if (!props.meetup.acceptingRsvp) return false
   if (!featureFlags.value.rsvpPastEvents && isPast.value) return false
   if (props.meetup.rsvpClosingDate) {
@@ -135,7 +136,9 @@ function handleRsvp() {
     only: ['auth'],
     onFinish: () => {
       isRsvpLoading.value = false
-      if (page.props.auth.user?.mustVerifyEmail) {
+      // Signed out meanwhile: the button now says "Login to RSVP".
+      if (!page.props.auth.user) return
+      if (page.props.auth.user.mustVerifyEmail) {
         // The sidebar says so, with a link to resend.
         rsvpNeedsVerification.value = true
         rsvpError.value = 'Please verify your email address before you RSVP. Check your inbox for the link.'

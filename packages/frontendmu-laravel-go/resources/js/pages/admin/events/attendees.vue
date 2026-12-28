@@ -146,10 +146,13 @@ function formatRsvpedAt(iso: string | null) {
   })
 }
 
-/** Members choose their names and notes, so a cell must never run as a spreadsheet formula. */
+/**
+ * Members choose their names, so a cell must never run as a spreadsheet formula. Always quoted,
+ * since some spreadsheets split on semicolons.
+ */
 function csvCell(cell: string) {
   const value = /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
+  return `"${value.replace(/"/g, '""')}"`
 }
 
 function exportCsv() {

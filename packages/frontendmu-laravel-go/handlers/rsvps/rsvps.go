@@ -3,6 +3,7 @@ package rsvps
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"go.laravel.com/auth"
@@ -20,6 +21,9 @@ import (
 )
 
 const alreadyRsvpd = "You have already RSVPd to this event."
+
+// errAlreadyRsvpd stops a request that another one of the member's overtook.
+var errAlreadyRsvpd = errors.New("already RSVPd")
 
 func message(status int, text string) *web.Response {
 	return web.JSON(map[string]string{"message": text}).WithStatus(status)
@@ -124,11 +128,22 @@ func Store(r *web.Request) *web.Response {
 			if err != nil {
 				return err
 			}
+			// Read again now that the meetup is locked: the member's own new
+			// seat must not count as taken by someone else.
+			if existing, err = model.Find[models.Rsvp](ctx, existing.ID); err != nil {
+				return err
+			}
+			if existing.Status != "cancelled" {
+				return errAlreadyRsvpd
+			}
 			if err := model.Update(ctx, &existing, db.Values{"status": status, "meal": form.Meal}); err != nil {
 				return err
 			}
 			return remember(ctx, user, form)
 		})
+		if errors.Is(err, errAlreadyRsvpd) {
+			return message(http.StatusConflict, alreadyRsvpd)
+		}
 		if err != nil {
 			return web.Fail(err)
 		}
