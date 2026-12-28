@@ -6,14 +6,18 @@ import { Link } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import SpeakerAvatar from '~/components/shared/SpeakerAvatar.vue'
 import AddToCalendar from '~/components/event/AddToCalendar.vue'
-import RsvpPhoneModal from '~/components/rsvp/RsvpPhoneModal.vue'
+import RsvpDetailsModal, { type RsvpAnswers } from '~/components/rsvp/RsvpDetailsModal.vue'
 import RsvpTimelineChart from '~/components/admin/RsvpTimelineChart.vue'
 import { sanitizeHtml } from '~/composables/use_sanitize'
 import { useApi } from '~/composables/use_api'
+import { mealLabel } from '~/constants'
 
 interface Props {
   meetup: Data.Event.Variants['detail'] | null
   userRsvp: Data.Rsvp | null
+  rsvpDetails: Data.RsvpDetails | null
+  /** Whether the server takes RSVPs, and changes to them, now. */
+  canRsvp: boolean
   rsvpCount: number
   canEdit: boolean
   attendees: Data.PublicAttendee[]
@@ -39,16 +43,31 @@ const rsvpError = ref<string | null>(null)
 const rsvpNeedsVerification = ref(false)
 const rsvpSuccess = ref<string | null>(null)
 const showMobileRsvp = ref(false)
-const showPhoneModal = ref(false)
-const phoneModalError = ref<string | null>(null)
-const userHasPhone = computed(() => Boolean(page.props.auth?.user?.hasPhone))
+const showDetailsModal = ref(false)
+const editingDetails = ref(false)
+const detailsErrors = ref<Record<string, string> | null>(null)
+const detailsError = ref<string | null>(null)
 
 // Check if user has an active RSVP
 const hasRsvp = computed(() => !!props.userRsvp)
 
-// Check if event is accepting RSVPs
-const canRsvp = computed(() => {
-  if (!props.meetup) return false
+// The dialog starts from the RSVP's own meal when there is one, else the profile's.
+const detailsDefaults = computed<Data.RsvpDetails | null>(() =>
+  props.rsvpDetails ? { ...props.rsvpDetails, meal: props.userRsvp?.meal ?? props.rsvpDetails.meal } : null
+)
+// RSVPs made before the dialog existed have no meal, and the hosts need one.
+const rsvpNeedsMeal = computed(() => hasRsvp.value && !props.userRsvp?.meal)
+const contactSummary = computed(() => {
+  const details = props.rsvpDetails
+  if (details?.contactMethod === 'phone') return `WhatsApp ${details.phone}`
+  if (details?.contactMethod === 'email') return details.email
+  return null
+})
+
+// RSVPs close when the meetup's day starts, but members can still give up their seat that day.
+const canCancel = computed(() => {
+  if (!props.meetup || !hasRsvp.value) return false
+  if (props.canRsvp) return true
   if (!props.meetup.acceptingRsvp) return false
   if (!featureFlags.value.rsvpPastEvents && isPast.value) return false
   if (props.meetup.rsvpClosingDate) {
@@ -56,6 +75,13 @@ const canRsvp = computed(() => {
     if (closingDate < DateTime.now()) return false
   }
   return true
+})
+
+// What the RSVP button does for this visitor, if anything.
+const rsvpAction = computed<'login' | 'rsvp' | 'cancel' | null>(() => {
+  if (hasRsvp.value) return canCancel.value ? 'cancel' : null
+  if (!props.canRsvp) return null
+  return isAuthenticated.value ? 'rsvp' : 'login'
 })
 
 // Whether the footer CTA leads with RSVP controls. Also decides the calendar link's variant:
@@ -91,69 +117,101 @@ const spotsRemaining = computed(() => {
 const allSpeakers = computed(() => props.meetup?.speakers ?? [])
 
 // RSVP handlers
-async function handleRsvp() {
+function openDetails(editing: boolean) {
   if (!props.meetup) return
-
-  if (!userHasPhone.value) {
-    phoneModalError.value = null
-    showPhoneModal.value = true
-    return
-  }
-
-  await submitRsvp()
+  editingDetails.value = editing
+  detailsErrors.value = null
+  detailsError.value = null
+  showDetailsModal.value = true
 }
 
-async function submitRsvp(phone?: string) {
+function handleRsvp() {
+  if (!page.props.auth.user?.mustVerifyEmail) {
+    openDetails(false)
+    return
+  }
+  // They may have opened the emailed link in another tab, so ask again first.
+  isRsvpLoading.value = true
+  router.reload({
+    only: ['auth'],
+    onFinish: () => {
+      isRsvpLoading.value = false
+      // Signed out meanwhile: the button now says "Login to RSVP".
+      if (!page.props.auth.user) return
+      if (page.props.auth.user.mustVerifyEmail) {
+        // The sidebar says so, with a link to resend.
+        rsvpNeedsVerification.value = true
+        rsvpError.value = 'Please verify your email address before you RSVP. Check your inbox for the link.'
+      } else {
+        rsvpNeedsVerification.value = false
+        rsvpError.value = null
+        openDetails(false)
+      }
+    },
+  })
+}
+
+async function submitDetails(answers: RsvpAnswers) {
   if (!props.meetup) return
 
   isRsvpLoading.value = true
   rsvpError.value = null
   rsvpNeedsVerification.value = false
   rsvpSuccess.value = null
-  phoneModalError.value = null
+  detailsErrors.value = null
+  detailsError.value = null
 
   try {
     const { ok, data, response } = await apiFetch<{
       message: string
       code?: string
-      errors?: Record<string, string>
+      errors?: Record<string, string[]>
     }>(`/api/events/${props.meetup.id}/rsvp`, {
-      method: 'POST',
-      body: phone ? JSON.stringify({ phone }) : undefined,
+      method: editingDetails.value ? 'PATCH' : 'POST',
+      body: JSON.stringify(answers),
     })
 
     if (ok) {
       rsvpSuccess.value = data.message
-      showPhoneModal.value = false
+      showDetailsModal.value = false
       router.reload()
       return
     }
 
-    if (response.status === 422 && (data.code === 'PHONE_REQUIRED' || data.errors?.phone)) {
-      phoneModalError.value = data.errors?.phone || data.message || 'Please enter a valid phone number.'
-      showPhoneModal.value = true
+    if (response.status === 422 && data.errors) {
+      detailsErrors.value = Object.fromEntries(
+        Object.entries(data.errors).map(([field, messages]) => [field, messages[0]])
+      )
       return
     }
 
-    rsvpNeedsVerification.value = data.code === 'EMAIL_UNVERIFIED'
-    rsvpError.value = data.message || 'Failed to RSVP'
-    // The message and its link sit in the sidebar, behind the phone dialog.
-    if (rsvpNeedsVerification.value) showPhoneModal.value = false
+    if (data.code === 'EMAIL_UNVERIFIED') {
+      // The message and its link sit in the sidebar, behind the dialog.
+      rsvpNeedsVerification.value = true
+      rsvpError.value = data.message
+      showDetailsModal.value = false
+      return
+    }
+
+    if (response.status === 409) {
+      // They RSVP'd in another tab: show that RSVP, whose details they can edit.
+      rsvpError.value = data.message
+      showDetailsModal.value = false
+      router.reload()
+      return
+    }
+
+    detailsError.value = data.message || 'Something went wrong. Please try again.'
   } catch (error) {
-    rsvpError.value = 'An error occurred. Please try again.'
+    detailsError.value = 'An error occurred. Please try again.'
   } finally {
     isRsvpLoading.value = false
   }
 }
 
-function onPhoneModalSubmit(phone: string) {
-  submitRsvp(phone)
-}
-
-function onPhoneModalClose() {
+function onDetailsClose() {
   if (isRsvpLoading.value) return
-  showPhoneModal.value = false
-  phoneModalError.value = null
+  showDetailsModal.value = false
 }
 
 async function handleCancelRsvp() {
@@ -1027,7 +1085,7 @@ const calendarEvent = computed(() => {
                   class="px-6 py-5 border-t border-gray-100 dark:border-verse-900 flex gap-2.5"
                 >
                   <template v-if="showRsvpActions">
-                    <template v-if="!isAuthenticated && canRsvp">
+                    <template v-if="rsvpAction === 'login'">
                       <Link
                         :href="loginHref"
                         class="flex-1 py-3 text-center text-sm font-semibold bg-verse-600 text-white rounded-lg hover:bg-verse-700 transition-colors"
@@ -1035,14 +1093,14 @@ const calendarEvent = computed(() => {
                         Login to RSVP
                       </Link>
                     </template>
-                    <template v-else-if="isAuthenticated && canRsvp">
+                    <template v-else-if="rsvpAction">
                       <button
-                        v-if="hasRsvp"
+                        v-if="rsvpAction === 'cancel'"
                         :disabled="isRsvpLoading"
                         class="flex-1 py-3 text-sm font-semibold border border-gray-200 dark:border-verse-800 bg-[oklch(95%_0.03_155)] text-[oklch(38%_0.08_155)] rounded-lg cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         @click="handleCancelRsvp"
                       >
-                        <span v-if="isRsvpLoading">Cancelling…</span>
+                        <span v-if="isRsvpLoading && !showDetailsModal">Cancelling…</span>
                         <span v-else>✓ You're in — tap to cancel</span>
                       </button>
                       <button
@@ -1073,6 +1131,34 @@ const calendarEvent = computed(() => {
                       <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
                     </svg>
                   </button>
+                </div>
+
+                <div
+                  v-if="isAuthenticated && hasRsvp && canRsvp"
+                  class="px-6 pb-5 -mt-1 text-[13px] text-gray-500 dark:text-gray-400"
+                >
+                  <template v-if="rsvpNeedsMeal">
+                    <button
+                      type="button"
+                      class="font-semibold text-verse-600 dark:text-verse-400 hover:underline cursor-pointer"
+                      @click="openDetails(true)"
+                    >
+                      Add your meal preference
+                    </button>
+                    so the hosts can order food.
+                  </template>
+                  <template v-else>
+                    <span class="font-medium text-gray-700 dark:text-gray-300">{{ mealLabel(userRsvp?.meal) }}</span>
+                    <template v-if="contactSummary"> · {{ contactSummary }}</template>
+                    ·
+                    <button
+                      type="button"
+                      class="font-semibold text-verse-600 dark:text-verse-400 hover:underline cursor-pointer"
+                      @click="openDetails(true)"
+                    >
+                      Edit details
+                    </button>
+                  </template>
                 </div>
 
                 <p v-if="rsvpError" class="px-6 pb-5 text-[13px] text-red-500 font-medium">
@@ -1129,7 +1215,7 @@ const calendarEvent = computed(() => {
       leave-to-class="translate-y-full"
     >
       <div
-        v-if="showMobileRsvp && meetup && canRsvp"
+        v-if="showMobileRsvp && meetup && rsvpAction"
         class="lg:hidden fixed bottom-0 left-0 right-0 z-50 p-5 bg-gray-900 text-white border-t border-gray-700 safe-area-bottom"
       >
         <div class="flex items-center justify-between gap-6">
@@ -1138,7 +1224,7 @@ const calendarEvent = computed(() => {
             <p class="font-bold truncate">{{ meetup.title }}</p>
           </div>
 
-          <template v-if="!isAuthenticated">
+          <template v-if="rsvpAction === 'login'">
             <Link
               :href="loginHref"
               class="px-6 py-2.5 bg-verse-600 text-white font-medium rounded-md text-sm"
@@ -1148,7 +1234,7 @@ const calendarEvent = computed(() => {
           </template>
           <template v-else>
             <button
-              v-if="hasRsvp"
+              v-if="rsvpAction === 'cancel'"
               @click="handleCancelRsvp"
               :disabled="isRsvpLoading"
               class="px-6 py-2.5 bg-red-600 text-white font-medium rounded-md text-sm"
@@ -1236,12 +1322,16 @@ const calendarEvent = computed(() => {
     </Transition>
   </Teleport>
 
-  <RsvpPhoneModal
-    :open="showPhoneModal"
+  <RsvpDetailsModal
+    :open="showDetailsModal"
+    :defaults="detailsDefaults"
+    :title="editingDetails ? 'Your RSVP details' : 'Before you RSVP'"
+    :submit-label="editingDetails ? 'Save details' : isFull ? 'Join waitlist' : 'Confirm RSVP'"
     :loading="isRsvpLoading"
-    :error="phoneModalError"
-    @submit="onPhoneModalSubmit"
-    @close="onPhoneModalClose"
+    :errors="detailsErrors"
+    :error="detailsError"
+    @submit="submitDetails"
+    @close="onDetailsClose"
   />
 </template>
 

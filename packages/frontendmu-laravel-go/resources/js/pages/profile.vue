@@ -4,6 +4,7 @@ import { Head, useForm } from '@inertiajs/vue3'
 import { Link } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import { getRoleBadgeClass } from '~/utils/roles'
+import { MEAL_CHOICES } from '~/constants'
 
 interface RsvpMeetup {
   id: string
@@ -45,18 +46,35 @@ const safeLinks = computed(() => ({
   website: sanitizeExternalUrl(props.user?.websiteUrl),
 }))
 
-const form = useForm({
-  name: props.user?.name || '',
-  githubUsername: props.user?.githubUsername || '',
-  bio: props.user?.bio || '',
-  twitterUrl: props.user?.twitterUrl || '',
-  linkedinUrl: props.user?.linkedinUrl || '',
-  websiteUrl: props.user?.websiteUrl || '',
-  phone: props.user?.phone || '',
+const fields = (user: Data.User | null) => ({
+  name: user?.name || '',
+  githubUsername: user?.githubUsername || '',
+  bio: user?.bio || '',
+  twitterUrl: user?.twitterUrl || '',
+  linkedinUrl: user?.linkedinUrl || '',
+  websiteUrl: user?.websiteUrl || '',
+  phone: user?.phone || '',
+  mealPreference: user?.mealPreference || '',
+  contactMethod: user?.contactMethod || '',
 })
 
+let saved: Record<string, string> = fields(props.user)
+const form = useForm(fields(props.user))
+
+// Send only what changed: RSVPing saves some of these too, and Back shows this
+// form as it was before that.
 function handleSubmit() {
-  form.put('/profile')
+  const sent: Record<string, string> = form.data()
+  form
+    .transform((data) => Object.fromEntries(Object.entries(data).filter(([field, value]) => value !== saved[field])))
+    .put('/profile', {
+      onSuccess: (page) => {
+        saved = fields(page.props.user as Data.User)
+        // Keep what the member typed while this was saving.
+        const typed = Object.entries(form.data()).filter(([field, value]) => value !== sent[field])
+        Object.assign(form, saved, Object.fromEntries(typed))
+      },
+    })
 }
 
 function getUserRoles() {
@@ -217,7 +235,7 @@ function getUserRoles() {
             <div class="space-y-2">
               <label for="phone" class="text-xs font-medium text-gray-400">
                 Phone number
-                <span class="text-gray-300 dark:text-verse-700"> · used to verify you’re a real human when you RSVP</span>
+                <span class="text-gray-300 dark:text-verse-700"> · for WhatsApp, if organizers reach you by phone</span>
               </label>
               <input
                 id="phone"
@@ -230,6 +248,50 @@ function getUserRoles() {
               />
               <p v-if="form.errors.phone" class="text-xs text-red-500">{{ form.errors.phone }}</p>
             </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="space-y-2">
+                <label for="contactMethod" class="text-xs font-medium text-gray-400">Reach me by</label>
+                <div class="relative">
+                  <select
+                    id="contactMethod"
+                    v-model="form.contactMethod"
+                    class="w-full appearance-none px-4 py-3 pr-10 bg-white dark:bg-verse-900/40 border border-gray-100 dark:border-verse-800 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:border-verse-500 transition-colors"
+                  >
+                    <option value="">Not set</option>
+                    <option value="email" :disabled="!user?.email">Email</option>
+                    <option value="phone">Phone / WhatsApp</option>
+                  </select>
+                  <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </div>
+                <p v-if="form.errors.contactMethod" class="text-xs text-red-500">{{ form.errors.contactMethod }}</p>
+              </div>
+
+              <div class="space-y-2">
+                <label for="mealPreference" class="text-xs font-medium text-gray-400">Meal preference</label>
+                <div class="relative">
+                  <select
+                    id="mealPreference"
+                    v-model="form.mealPreference"
+                    class="w-full appearance-none px-4 py-3 pr-10 bg-white dark:bg-verse-900/40 border border-gray-100 dark:border-verse-800 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:border-verse-500 transition-colors"
+                  >
+                    <option value="">Not set</option>
+                    <option v-for="choice in MEAL_CHOICES" :key="choice.value" :value="choice.value">
+                      {{ choice.label }}
+                    </option>
+                  </select>
+                  <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </div>
+                <p v-if="form.errors.mealPreference" class="text-xs text-red-500">{{ form.errors.mealPreference }}</p>
+              </div>
+            </div>
+            <p class="-mt-3 text-[11px] text-gray-400 dark:text-gray-500">
+              Prefilled when you RSVP to a meetup. Only organizers see your phone number, contact choice and meal.
+            </p>
 
             <div class="space-y-2">
               <label for="bio" class="text-xs font-medium text-gray-400">Biography</label>

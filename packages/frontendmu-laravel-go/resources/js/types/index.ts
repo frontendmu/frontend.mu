@@ -12,7 +12,6 @@ export interface SharedProps extends Record<string, unknown> {
         id: number
         name: string
       }>
-      hasPhone: boolean
       mustVerifyEmail: boolean
     } | null
     providers: {
@@ -39,23 +38,6 @@ export interface BrandingAsset {
   description: string
   filename: string
   versions: string[]
-}
-
-export type Meal = 'veg' | 'non_veg' | 'no_food'
-
-export type Transport = 'bus' | 'car' | 'need_a_ride' | 'other'
-
-export type Occupation =
-  'developer' | 'student' | 'manager' | 'designer' | 'hr' | 'entrepreneur' | 'other'
-
-export interface RSVPMetaData {
-  meal: Meal
-  transport: Transport
-  occupation: Occupation
-  is_public: boolean
-  meta?: string
-  name: string | null | undefined
-  profile_picture: string | null | undefined
 }
 
 export type ToastTypes = 'SUCCESS' | 'WARNING' | 'INFO' | 'ERROR'

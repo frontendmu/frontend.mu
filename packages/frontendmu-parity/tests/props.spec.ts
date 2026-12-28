@@ -68,6 +68,13 @@ const INTENDED_DIFFERENCES: Array<[RegExp, string]> = [
   // Every page: email verification and Turnstile, which Adonis lacks.
   [/^/, 'auth.user.mustVerifyEmail'],
   [/^/, 'turnstileSiteKey'],
+  // RSVPing asks for a meal and a contact method, not just a phone number.
+  [/^/, 'auth.user.hasPhone'],
+  [/^\/meetup\//, 'rsvpDetails'],
+  [/^\/meetup\//, 'canRsvp'],
+  [/^\/profile$/, 'user.mealPreference'],
+  [/^\/profile$/, 'user.contactMethod'],
+  [/^\/admin\/events\/[^/]+\/attendees$/, 'mealCounts'],
   // Adonis adds up the role counts; Laravel Go counts the users.
   [/^\/admin\/users$/, 'counts.all'],
   // The public RSVP timeline opens on a whole day, so it doesn't reveal when

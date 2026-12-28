@@ -38,11 +38,21 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	counts := map[string]int{"total": len(rsvps), "confirmed": 0, "waitlist": 0, "cancelled": 0}
+	// Catering only needs numbers for people who hold a seat.
+	meals := map[string]int{"veg": 0, "non_veg": 0, "no_food": 0, "unanswered": 0}
 	openAt := transform.ISOTime(date.Now(r))
 	var firstConfirmed *models.Rsvp
 	for i, rsvp := range rsvps {
 		counts[rsvp.Status]++
-		if rsvp.Status == "confirmed" && (firstConfirmed == nil || rsvp.CreatedAt.Before(firstConfirmed.CreatedAt)) {
+		if rsvp.Status != "confirmed" {
+			continue
+		}
+		if rsvp.Meal == nil {
+			meals["unanswered"]++
+		} else {
+			meals[*rsvp.Meal]++
+		}
+		if firstConfirmed == nil || rsvp.CreatedAt.Before(firstConfirmed.CreatedAt) {
 			firstConfirmed = &rsvps[i]
 		}
 	}
@@ -55,9 +65,10 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("admin/events/attendees", inertia.Props{
-		"event":     transform.NewEventDetail(&event),
-		"attendees": transform.AdminAttendees(rsvps),
-		"counts":    counts,
+		"event":      transform.NewEventDetail(&event),
+		"attendees":  transform.AdminAttendees(rsvps),
+		"counts":     counts,
+		"mealCounts": meals,
 		"timeline": map[string]*string{
 			"rsvpOpenAt":  &openAt,
 			"rsvpCloseAt": closeAt,
