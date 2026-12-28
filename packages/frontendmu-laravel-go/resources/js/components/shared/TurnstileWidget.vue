@@ -1,6 +1,15 @@
 <script lang="ts">
+interface TurnstileOptions {
+  sitekey: string
+  action: string
+  theme: 'auto'
+  callback: () => void
+  'expired-callback': () => void
+}
+
 interface Turnstile {
-  render(container: HTMLElement, options: { sitekey: string; action: string; theme: 'auto' }): string
+  render(container: HTMLElement, options: TurnstileOptions): string
+  reset(widgetId: string): void
   remove(widgetId: string): void
 }
 
@@ -33,8 +42,10 @@ function loadTurnstile(): Promise<Turnstile> {
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 // Puts a Cloudflare Turnstile check inside the surrounding form. Cloudflare
-// adds the cf-turnstile-response field the server verifies.
+// adds the cf-turnstile-response field the server verifies; `passed` is true
+// while that field holds a token.
 const props = defineProps<{ siteKey: string; action: string }>()
+const passed = defineModel<boolean>('passed', { required: true })
 
 const container = ref<HTMLDivElement | null>(null)
 const failed = ref(false)
@@ -44,7 +55,13 @@ onMounted(async () => {
   try {
     const turnstile = await loadTurnstile()
     if (container.value) {
-      widgetId = turnstile.render(container.value, { sitekey: props.siteKey, action: props.action, theme: 'auto' })
+      widgetId = turnstile.render(container.value, {
+        sitekey: props.siteKey,
+        action: props.action,
+        theme: 'auto',
+        callback: () => (passed.value = true),
+        'expired-callback': () => (passed.value = false),
+      })
     }
   } catch {
     failed.value = true
@@ -53,7 +70,17 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (widgetId) window.turnstile?.remove(widgetId)
+  widgetId = undefined
 })
+
+/** Starts a new check: a token is good for one submission only. */
+function reset() {
+  if (!widgetId) return
+  passed.value = false
+  window.turnstile?.reset(widgetId)
+}
+
+defineExpose({ reset })
 </script>
 
 <template>
