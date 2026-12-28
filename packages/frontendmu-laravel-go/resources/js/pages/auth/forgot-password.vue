@@ -2,12 +2,13 @@
 import { Form, Head, Link, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import { computed, ref, useTemplateRef } from 'vue'
-import TurnstileWidget from '~/components/shared/TurnstileWidget.vue'
+import LoadingButton from '~/components/base/LoadingButton.vue'
+import TurnstileWidget, { type TurnstileState } from '~/components/shared/TurnstileWidget.vue'
 
 const page = usePage<Data.SharedProps>()
 const errors = computed(() => page.props.errors as Record<string, string> | undefined)
 const turnstile = useTemplateRef('turnstile')
-const turnstilePassed = ref(false)
+const security = ref<TurnstileState>(page.props.turnstileSiteKey ? 'checking' : 'passed')
 </script>
 
 <template>
@@ -63,18 +64,20 @@ const turnstilePassed = ref(false)
           <TurnstileWidget
             v-if="page.props.turnstileSiteKey"
             ref="turnstile"
-            v-model:passed="turnstilePassed"
+            v-model:state="security"
             :site-key="page.props.turnstileSiteKey"
             action="forgot-password"
           />
 
-          <button
+          <LoadingButton
             type="submit"
-            :disabled="processing || (!!page.props.turnstileSiteKey && !turnstilePassed)"
-            class="w-full py-2.5 bg-verse-600 text-white text-sm font-medium rounded-md hover:bg-verse-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            :loading="processing || security === 'checking'"
+            :loading-label="processing ? 'Sending…' : 'Running a security check…'"
+            :disabled="security === 'interactive' || security === 'failed'"
+            class="w-full py-2.5 bg-verse-600 text-white text-sm font-medium rounded-md hover:bg-verse-700 transition-colors"
           >
-            Email me a reset link
-          </button>
+            {{ security === 'interactive' ? 'Complete the security check above' : 'Email me a reset link' }}
+          </LoadingButton>
         </Form>
 
         <p class="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">

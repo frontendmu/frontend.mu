@@ -12,11 +12,15 @@ test.describe('session login', () => {
 
     await expect(page).toHaveURL(/\/login$/)
     await expect(page.getByText('Invalid credentials')).toBeVisible()
+    if (GO) await expect(page.locator('input[name="email"]')).toHaveValue(MEMBER.email)
   })
 
   test('a member logs in and out', async ({ page }) => {
     await uiLogin(page, MEMBER)
     await expect(page).toHaveURL(/\/$/)
+    // The page login leads to knows the member, before any reload.
+    await expect(page.getByRole('button', { name: 'Logout' }).first()).toBeVisible()
+    await page.reload()
     const home = await currentPage(page)
     expect(prop(home, 'auth.isAuthenticated')).toBe(true)
     expect(prop(home, 'auth.user.email')).toBe(MEMBER.email)
@@ -78,6 +82,7 @@ test.describe('registration', () => {
     await page.getByRole('button', { name: 'Logout' }).first().click()
     await expect(page.getByText('You have been logged out.')).toBeVisible()
     await uiLogin(page, { email, password: 'newcomer-pass-1234' })
+    await page.reload()
     expect(prop(await currentPage(page), 'auth.user.email')).toBe(email)
   })
 

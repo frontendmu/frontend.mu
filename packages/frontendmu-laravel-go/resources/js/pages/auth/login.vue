@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3'
+import { Form, Head, Link, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import LoadingButton from '~/components/base/LoadingButton.vue'
+import Spinner from '~/components/base/Spinner.vue'
 
 const page = usePage<Data.SharedProps>()
 const errors = computed(() => page.props.errors as Record<string, string> | undefined)
@@ -19,6 +21,22 @@ const googleHref = computed(() =>
 const registerHref = computed(() =>
   nextParam.value ? `/register?next=${encodeURIComponent(nextParam.value)}` : '/register'
 )
+
+const openingGoogle = ref(false)
+
+function onGoogleClick(event: MouseEvent) {
+  // These open a new tab or window, and this page stays.
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  openingGoogle.value = true
+}
+
+// Back from Google can restore this page as it was left, still loading.
+function onPageShow() {
+  openingGoogle.value = false
+}
+
+onMounted(() => window.addEventListener('pageshow', onPageShow))
+onUnmounted(() => window.removeEventListener('pageshow', onPageShow))
 </script>
 
 <template>
@@ -36,20 +54,24 @@ const registerHref = computed(() =>
         </div>
 
         <div
-          v-if="errors?.login"
+          v-if="errors && Object.keys(errors).length"
           role="alert"
           class="mb-4 px-3 py-2 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 rounded-md"
         >
-          {{ errors.login }}
+          {{ errors.login || Object.values(errors)[0] }}
         </div>
 
         <!-- Google Sign In -->
+        <span class="sr-only" role="status">{{ openingGoogle ? 'Opening Google…' : '' }}</span>
         <a
           v-if="googleOauthEnabled"
           :href="googleHref"
+          :aria-busy="openingGoogle || undefined"
           class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 bg-white dark:bg-verse-900 border border-gray-300 dark:border-verse-800 rounded-md text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-verse-800 transition-colors"
+          @click="onGoogleClick"
         >
-          <svg class="w-4 h-4" viewBox="0 0 24 24">
+          <Spinner v-if="openingGoogle" />
+          <svg v-else class="w-4 h-4" viewBox="0 0 24 24">
             <path
               fill="#4285F4"
               d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -67,7 +89,7 @@ const registerHref = computed(() =>
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
             />
           </svg>
-          Continue with Google
+          {{ openingGoogle ? 'Opening Google…' : 'Continue with Google' }}
         </a>
 
         <div
@@ -86,8 +108,13 @@ const registerHref = computed(() =>
           </div>
         </div>
 
-        <form method="POST" action="/login" class="space-y-4">
-          <input type="hidden" name="_token" :value="$page.props.auth.csrfToken" />
+        <Form
+          v-slot="{ processing }"
+          method="post"
+          action="/login"
+          class="space-y-4"
+          :reset-on-error="['password']"
+        >
           <input v-if="nextParam" type="hidden" name="next" :value="nextParam" />
 
           <div>
@@ -130,13 +157,15 @@ const registerHref = computed(() =>
             />
           </div>
 
-          <button
+          <LoadingButton
             type="submit"
+            :loading="processing"
+            loading-label="Signing in…"
             class="w-full py-2.5 bg-verse-600 text-white text-sm font-medium rounded-md hover:bg-verse-700 transition-colors"
           >
             Sign in
-          </button>
-        </form>
+          </LoadingButton>
+        </Form>
 
         <p class="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
           Don't have an account?

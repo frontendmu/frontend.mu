@@ -102,6 +102,18 @@ html.dark {
   animation: spin 1s linear infinite;
 }
 
+/* A slow fade still shows that something is running. */
+@keyframes spinner-fade {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation: spinner-fade 2s ease-in-out infinite;
+  }
+}
+
 /* Custom utilities */
 .contain {
   @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Data } from '~/types/data'
+import LoadingButton from '~/components/base/LoadingButton.vue'
 import { MEAL_CHOICES, type ContactMethod, type Meal } from '~/constants'
 
 export interface RsvpAnswers {
@@ -232,13 +233,15 @@ const optionClass = (selected: boolean) => [
             >
               Cancel
             </button>
-            <button
+            <LoadingButton
               type="submit"
-              :disabled="loading || !complete"
-              class="px-4 py-2.5 text-sm font-semibold text-white bg-verse-600 hover:bg-verse-700 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              :loading="loading"
+              loading-label="Saving…"
+              :disabled="!complete"
+              class="px-4 py-2.5 text-sm font-semibold text-white bg-verse-600 hover:bg-verse-700 rounded-xl transition-colors"
             >
-              {{ loading ? 'Saving…' : submitLabel }}
-            </button>
+              {{ submitLabel }}
+            </LoadingButton>
           </div>
         </form>
       </div>

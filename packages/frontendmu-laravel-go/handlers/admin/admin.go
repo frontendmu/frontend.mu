@@ -5,6 +5,8 @@ package admin
 
 import (
 	"errors"
+	"net/http"
+	"net/url"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -25,9 +27,28 @@ func Authorize(r *web.Request, ability auth.Ability[models.User]) *web.Response 
 		return nil
 	}
 	if denial := (*auth.Denial)(nil); errors.As(err, &denial) && r.Header.Get("X-Inertia") != "" {
-		return web.Back().With("error", "You are not authorized to perform this action.")
+		back := web.Back()
+		if !canGoBack(r) {
+			back = web.Redirect("/")
+		}
+		return back.With("error", "You are not authorized to perform this action.")
 	}
 	return web.Fail(err)
+}
+
+// canGoBack reports whether a denied visit has a page to return to. Signing in
+// or up can lead here, and going back to that form would look as if it had
+// failed. A page that denies its own reload would redirect to itself forever.
+func canGoBack(r *web.Request) bool {
+	from, err := url.Parse(r.Referer())
+	if err != nil {
+		return false
+	}
+	switch from.Path {
+	case "", "/login", "/register":
+		return false
+	}
+	return r.Method != http.MethodGet || from.Path != r.URL.Path
 }
 
 func Dashboard(r *web.Request) *web.Response {
