@@ -69,6 +69,14 @@ func TestForgotPasswordNeedsAPassingTurnstileToken(t *testing.T) {
 		AssertInvalidMessage("form", turnstile.Failed)
 }
 
+func TestRefusedTurnstileSecretIsReported(t *testing.T) {
+	client, _ := turnstileClient(t, map[string]any{"success": false, "error-codes": []string{"invalid-input-secret"}})
+	client.Post("/register", withToken(newcomer, "good-token")).
+		AssertInvalidMessage("form", turnstile.Failed).
+		AssertReported(turnstile.ErrSecretRefused)
+	client.AssertDatabaseMissing("users", db.Values{"email": "newcomer@example.test"})
+}
+
 func TestTurnstileOutageRefusesTheForm(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"TURNSTILE_SECRET_KEY": "secret-key"}))
 	httpclienttest.New(client).Respond("challenges.cloudflare.com/*", httpclienttest.FailedConnection())
