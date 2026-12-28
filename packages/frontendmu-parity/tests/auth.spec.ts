@@ -92,6 +92,12 @@ test.describe('registration', () => {
     await expect(page).toHaveURL(/\/register$/)
     // Adonis flashes "Unable to create account…" with flashErrors, which its Inertia
     // middleware never shares, so the page shows no message. Only assert the refusal.
+    // Laravel Go says why, and keeps what the visitor typed.
+    if (GO) {
+      await expect(page.getByRole('alert')).toContainText('Unable to create account')
+      await expect(page.locator('input[name="name"]')).toHaveValue('Someone Else')
+      await expect(page.locator('input[name="email"]')).toHaveValue(MEMBER.email)
+    }
     await page.reload()
     expect(prop(await currentPage(page), 'auth.isAuthenticated')).toBe(false)
   })

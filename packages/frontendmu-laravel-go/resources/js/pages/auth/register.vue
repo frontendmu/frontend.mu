@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3'
+import { Form, Head, Link, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
-import { computed } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import TurnstileWidget from '~/components/shared/TurnstileWidget.vue'
 
 const page = usePage<Data.SharedProps>()
 const errors = computed(() => page.props.errors as Record<string, string> | undefined)
+const turnstile = useTemplateRef('turnstile')
+const turnstilePassed = ref(false)
 
 const nextParam = computed(() => {
   const query = page.url.split('?')[1]
@@ -40,8 +42,13 @@ const loginHref = computed(() =>
           {{ errors.form || errors.email || Object.values(errors)[0] }}
         </div>
 
-        <form method="POST" action="/register" class="space-y-4">
-          <input type="hidden" name="_token" :value="$page.props.auth.csrfToken" />
+        <Form
+          v-slot="{ processing }"
+          method="post"
+          action="/register"
+          class="space-y-4"
+          @finish="turnstile?.reset()"
+        >
           <input v-if="nextParam" type="hidden" name="next" :value="nextParam" />
 
           <div>
@@ -114,15 +121,22 @@ const loginHref = computed(() =>
             />
           </div>
 
-          <TurnstileWidget v-if="page.props.turnstileSiteKey" :site-key="page.props.turnstileSiteKey" action="register" />
+          <TurnstileWidget
+            v-if="page.props.turnstileSiteKey"
+            ref="turnstile"
+            v-model:passed="turnstilePassed"
+            :site-key="page.props.turnstileSiteKey"
+            action="register"
+          />
 
           <button
             type="submit"
-            class="w-full py-2.5 bg-verse-600 text-white text-sm font-medium rounded-md hover:bg-verse-700 transition-colors"
+            :disabled="processing || (!!page.props.turnstileSiteKey && !turnstilePassed)"
+            class="w-full py-2.5 bg-verse-600 text-white text-sm font-medium rounded-md hover:bg-verse-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Sign up
           </button>
-        </form>
+        </Form>
 
         <p class="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
           Already registered?
