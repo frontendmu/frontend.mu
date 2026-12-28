@@ -37,7 +37,7 @@ New members verify their email before they can RSVP: registration emails a link,
 
 ## Deploy
 
-`Dockerfile` builds a 40 MB image (build context: this package). `docker-compose.yml` runs it behind Caddy with a `worker` for queued mail, keeping the database in `./data` (`/app/data/coders.sqlite3`, ignored by git). The server's `.env`, next to the compose file and never committed:
+`Dockerfile` builds a 40 MB image (build context: this package). `docker-compose.yml` runs it behind Caddy, which compresses responses, with a `worker` for queued mail, keeping the database in `./data` (`/app/data/coders.sqlite3`, ignored by git). The server's `.env`, next to the compose file and never committed:
 
 | Variable | Value |
 |---|---|
