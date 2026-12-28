@@ -6,7 +6,13 @@ import Spinner from '~/components/base/Spinner.vue'
 // Enter in its form) but isn't `disabled`, which would drop keyboard focus.
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ loadingLabel: string; loading?: boolean; disabled?: boolean }>()
+const props = defineProps<{
+  loadingLabel: string
+  loading?: boolean
+  disabled?: boolean
+  /** Another button on the page already announces this action. */
+  silent?: boolean
+}>()
 
 function blockWhileLoading(event: MouseEvent) {
   if (!props.loading) return
@@ -17,7 +23,7 @@ function blockWhileLoading(event: MouseEvent) {
 
 <template>
   <!-- Before the button, so that space-y-* on a form adds no margin below it. -->
-  <span class="sr-only" role="status">{{ loading ? loadingLabel : '' }}</span>
+  <span v-if="!silent" class="sr-only" role="status">{{ loading ? loadingLabel : '' }}</span>
   <button
     type="button"
     class="inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-75 aria-disabled:cursor-wait"

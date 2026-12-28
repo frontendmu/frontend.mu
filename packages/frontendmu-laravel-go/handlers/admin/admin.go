@@ -5,6 +5,7 @@ package admin
 
 import (
 	"errors"
+	"net/url"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -25,7 +26,13 @@ func Authorize(r *web.Request, ability auth.Ability[models.User]) *web.Response 
 		return nil
 	}
 	if denial := (*auth.Denial)(nil); errors.As(err, &denial) && r.Header.Get("X-Inertia") != "" {
-		return web.Back().With("error", "You are not authorized to perform this action.")
+		back := web.Back()
+		// Signing in can lead here too. Going back to the login form would look
+		// as if that had failed.
+		if from, err := url.Parse(r.Referer()); err == nil && from.Path == "/login" {
+			back = web.Redirect("/")
+		}
+		return back.With("error", "You are not authorized to perform this action.")
 	}
 	return web.Fail(err)
 }

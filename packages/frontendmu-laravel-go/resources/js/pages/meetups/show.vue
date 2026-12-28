@@ -119,8 +119,21 @@ const spotsRemaining = computed(() => {
 // Canonical speakers, derived by the API from talk/other sessions only.
 const allSpeakers = computed(() => props.meetup?.speakers ?? [])
 
-function reloadPage() {
-  return new Promise<void>((resolve) => router.reload({ onFinish: () => resolve() }))
+const RELOAD_WAIT_MS = 4000
+
+// Shows a change that is already saved, then gives the message for it. Waits
+// only a few seconds, so a slow connection doesn't keep the news from the member.
+async function reloadFor(message: string) {
+  let failed = false
+  const fail = () => {
+    failed = true
+    return false
+  }
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, RELOAD_WAIT_MS)
+    router.reload({ onNetworkError: fail, onHttpException: fail, onFinish: () => resolve() })
+  })
+  return failed ? `${message} Refresh the page to see it.` : message
 }
 
 // RSVP handlers
@@ -180,8 +193,7 @@ async function submitDetails(answers: RsvpAnswers) {
     })
 
     if (ok) {
-      await reloadPage()
-      rsvpSuccess.value = data.message
+      rsvpSuccess.value = await reloadFor(data.message)
       showDetailsModal.value = false
       return
     }
@@ -203,8 +215,7 @@ async function submitDetails(answers: RsvpAnswers) {
 
     if (response.status === 409) {
       // They RSVP'd in another tab: show that RSVP, whose details they can edit.
-      await reloadPage()
-      rsvpError.value = data.message
+      rsvpError.value = await reloadFor(data.message)
       showDetailsModal.value = false
       return
     }
@@ -238,8 +249,7 @@ async function handleCancelRsvp() {
     )
 
     if (ok) {
-      await reloadPage()
-      rsvpSuccess.value = data.message
+      rsvpSuccess.value = await reloadFor(data.message)
     } else {
       rsvpError.value = data.message || 'Failed to cancel RSVP'
     }
@@ -1250,6 +1260,7 @@ const calendarEvent = computed(() => {
           </template>
           <LoadingButton
             v-else-if="rsvpAction === 'cancel'"
+            silent
             :loading="pendingRsvp === 'cancel'"
             loading-label="Cancelling…"
             class="px-6 py-2.5 bg-red-600 text-white font-medium rounded-md text-sm"
@@ -1259,6 +1270,7 @@ const calendarEvent = computed(() => {
           </LoadingButton>
           <LoadingButton
             v-else-if="rsvpAction === 'rsvp'"
+            silent
             :loading="pendingRsvp === 'check'"
             loading-label="Checking…"
             class="px-6 py-2.5 bg-verse-600 text-white font-medium rounded-md text-sm"

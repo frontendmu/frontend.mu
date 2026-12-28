@@ -18,6 +18,8 @@ test.describe('session login', () => {
   test('a member logs in and out', async ({ page }) => {
     await uiLogin(page, MEMBER)
     await expect(page).toHaveURL(/\/$/)
+    // The page login leads to knows the member, before any reload.
+    await expect(page.getByRole('button', { name: 'Logout' }).first()).toBeVisible()
     await page.reload()
     const home = await currentPage(page)
     expect(prop(home, 'auth.isAuthenticated')).toBe(true)

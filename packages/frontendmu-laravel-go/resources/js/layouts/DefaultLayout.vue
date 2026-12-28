@@ -26,17 +26,18 @@ function show(message: { success?: string; error?: string } | undefined) {
 show(page.props.flash)
 
 // Follow visits rather than the prop: Inertia keeps the same object when the
-// server flashes the same message twice, as resending a link does. A visit for
-// some props only leaves the flash prop as it was, so it has nothing to show.
-let partial = false
+// server flashes the same message twice, as resending a link does.
+const unreachable = { error: "Couldn't reach the server. Try again." }
 const stopListening = [
-  router.on('start', ({ detail: { visit } }) => {
-    partial = visit.only.length > 0 || visit.except.length > 0
+  router.on('success', () => show(page.props.flash)),
+  router.on('networkError', () => show(unreachable)),
+  // While the app restarts, its proxy answers with an empty page, which Inertia
+  // would open over this one.
+  router.on('httpException', (event) => {
+    if (![502, 503, 504].includes(event.detail.response.status)) return
+    event.preventDefault()
+    show(unreachable)
   }),
-  router.on('success', () => {
-    if (!partial) show(page.props.flash)
-  }),
-  router.on('networkError', () => show({ error: "Couldn't reach the server. Try again." })),
 ]
 onUnmounted(() => stopListening.forEach((stop) => stop()))
 </script>
