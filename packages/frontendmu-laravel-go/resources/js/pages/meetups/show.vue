@@ -121,19 +121,34 @@ const allSpeakers = computed(() => props.meetup?.speakers ?? [])
 
 const RELOAD_WAIT_MS = 4000
 
-// Shows a change that is already saved, then gives the message for it. Waits
-// only a few seconds, so a slow connection doesn't keep the news from the member.
+// Shows a change that is already saved, then gives the message for it. Gives up
+// after a few seconds, so a slow connection doesn't keep the news from the
+// member, and a late answer can't bring back an older state.
 async function reloadFor(message: string) {
-  let failed = false
-  const fail = () => {
-    failed = true
-    return false
-  }
+  let shown = false
   await new Promise<void>((resolve) => {
-    setTimeout(resolve, RELOAD_WAIT_MS)
-    router.reload({ onNetworkError: fail, onHttpException: fail, onFinish: () => resolve() })
+    let cancel = () => {}
+    const timer = setTimeout(() => {
+      cancel()
+      resolve()
+    }, RELOAD_WAIT_MS)
+    router.reload({
+      onCancelToken: (token) => {
+        cancel = token.cancel
+      },
+      onSuccess: () => {
+        shown = true
+      },
+      // The message below covers these.
+      onNetworkError: () => false,
+      onHttpException: () => false,
+      onFinish: () => {
+        clearTimeout(timer)
+        resolve()
+      },
+    })
   })
-  return failed ? `${message} Refresh the page to see it.` : message
+  return shown ? message : `${message} Refresh the page to see it.`
 }
 
 // RSVP handlers
