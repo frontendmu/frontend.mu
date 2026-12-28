@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -104,6 +105,22 @@ func TestMembersChangeTheirRsvpDetailsUntilRsvpsClose(t *testing.T) {
 	client.ActingAs(&ada).PatchJSON(rsvpURL(event), map[string]any{"meal": "veg", "contactMethod": "email"}).
 		AssertForbidden()
 	client.AssertDatabaseHas("rsvps", db.Values{"user_id": ada.ID, "meal": "no_food"})
+}
+
+func TestTheMeetupPageSaysWhetherTheServerTakesRsvps(t *testing.T) {
+	client := tests.New(t)
+	event := createEvent(t, client, models.Event{AcceptingRsvp: true})
+	ada := member(t, client, "ada")
+	rsvp(t, client, ada, event, "confirmed")
+	client.ActingAs(&ada).Get("/meetup/"+event.Slug).AssertProp("canRsvp", true)
+
+	// On the day itself RSVPs are closed, but a member can still give up the seat.
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	if err := model.Update(client.Context(), &event, db.Values{"event_date": today}); err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&ada).Get("/meetup/"+event.Slug).AssertProp("canRsvp", false)
+	client.ActingAs(&ada).DeleteJSON(rsvpURL(event)).AssertOK()
 }
 
 func TestChangingRsvpDetailsNeedsAnActiveRsvp(t *testing.T) {

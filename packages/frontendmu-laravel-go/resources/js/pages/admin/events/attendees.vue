@@ -100,10 +100,12 @@ const mealStats = computed(() => [
   { label: 'Not answered', value: props.mealCounts.unanswered, tone: 'warning' as const },
 ])
 
-// Local Mauritian numbers (no + and up to 8 digits) get the 230 country code WhatsApp needs.
+// WhatsApp needs the country code without its + or 00. Local Mauritian numbers
+// (up to 8 digits) get 230.
 function whatsappHref(phone: string) {
   let digits = phone.replace(/\D/g, '')
-  if (!phone.trim().startsWith('+') && digits.length <= 8) digits = `230${digits}`
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  else if (!phone.trim().startsWith('+') && digits.length <= 8) digits = `230${digits}`
   return `https://wa.me/${digits}`
 }
 
@@ -144,6 +146,12 @@ function formatRsvpedAt(iso: string | null) {
   })
 }
 
+/** Members choose their names and notes, so a cell must never run as a spreadsheet formula. */
+function csvCell(cell: string) {
+  const value = /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
+}
+
 function exportCsv() {
   const rows = [
     ['Name', 'Email', 'Phone', 'Reach by', 'Meal', 'GitHub', 'Status', 'RSVP’ed at', 'Notes'],
@@ -160,14 +168,7 @@ function exportCsv() {
     ]),
   ]
   const csv = rows
-    .map((row) =>
-      row
-        .map((cell) => {
-          const value = String(cell ?? '')
-          return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
-        })
-        .join(',')
-    )
+    .map((row) => row.map(csvCell).join(','))
     .join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

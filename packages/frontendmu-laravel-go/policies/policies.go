@@ -55,11 +55,16 @@ func RsvpToEvent(event *models.Event) auth.Ability[models.User] {
 		if err := permission("create-rsvp")(ctx, user); err != nil {
 			return err
 		}
-		now := date.Now(ctx)
-		closed := event.RsvpClosingDate != nil && event.RsvpClosingDate.Before(now)
-		past := event.IsPast(now) && !services.From(ctx).RsvpPastEvents
-		return auth.Allow(event.AcceptingRsvp && !past && !closed)
+		return auth.Allow(AcceptsRsvps(ctx, event))
 	}
+}
+
+// AcceptsRsvps reports whether the meetup takes RSVPs now, whoever asks.
+func AcceptsRsvps(ctx context.Context, event *models.Event) bool {
+	now := date.Now(ctx)
+	closed := event.RsvpClosingDate != nil && event.RsvpClosingDate.Before(now)
+	past := event.IsPast(now) && !services.From(ctx).RsvpPastEvents
+	return event.AcceptingRsvp && !past && !closed
 }
 
 // CancelRsvp lets members cancel their own RSVP.

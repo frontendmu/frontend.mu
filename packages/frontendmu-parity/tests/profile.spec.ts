@@ -47,6 +47,26 @@ test.describe('profile', () => {
     expect(prop(profile, 'user.mealPreference')).toBe('veg')
   })
 
+  test('a form opened before another change keeps that change', async ({ page }) => {
+    await uiLogin(page, PROFILE_MEMBER)
+    await page.goto('/profile')
+    const other = await page.context().newPage()
+    await other.goto('/profile')
+    await other.locator('#phone').fill('+230 5000 2222')
+    await other.getByRole('button', { name: 'Update Profile' }).click()
+    await expect(other.getByText('Profile updated successfully!')).toBeVisible()
+
+    await page.locator('#bio').fill('Written in the first tab')
+    await page.getByRole('button', { name: 'Update Profile' }).click()
+    await expect(page.getByText('Profile updated successfully!')).toBeVisible()
+    await expect(page.locator('#phone')).toHaveValue('+230 5000 2222')
+
+    await page.reload()
+    const profile = await currentPage(page)
+    expect(prop(profile, 'user.phone')).toBe('+230 5000 2222')
+    expect(prop(profile, 'user.bio')).toBe('Written in the first tab')
+  })
+
   test('rejects an invalid phone number', async ({ page }) => {
     await uiLogin(page, PROFILE_MEMBER)
     await page.goto('/profile')

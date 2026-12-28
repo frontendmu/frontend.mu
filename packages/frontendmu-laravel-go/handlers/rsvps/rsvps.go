@@ -19,6 +19,8 @@ import (
 	"app/transform"
 )
 
+const alreadyRsvpd = "You have already RSVPd to this event."
+
 func message(status int, text string) *web.Response {
 	return web.JSON(map[string]string{"message": text}).WithStatus(status)
 }
@@ -136,8 +138,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		return web.JSON(map[string]any{"message": text, "rsvp": transform.NewRsvp(&existing)})
 	case err == nil:
-		return web.JSON(map[string]any{"message": "You have already RSVPd to this event.", "rsvp": transform.NewRsvp(&existing)}).
-			WithStatus(http.StatusConflict)
+		return message(http.StatusConflict, alreadyRsvpd)
 	case !db.IsNotFound(err):
 		return web.Fail(err)
 	}
@@ -153,6 +154,10 @@ func Store(r *web.Request) *web.Response {
 		}
 		return rsvp, remember(ctx, user, form)
 	})
+	if db.IsUniqueViolation(err) {
+		// The member's other request got there first.
+		return message(http.StatusConflict, alreadyRsvpd)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

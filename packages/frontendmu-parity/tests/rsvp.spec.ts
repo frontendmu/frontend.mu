@@ -192,6 +192,15 @@ test.describe('RSVP on the meetup page', () => {
     await expect(dialog.getByRole('radio', { name: /Phone/ })).toBeChecked()
     await expect(dialog.getByLabel('Phone number')).toHaveValue(MEMBER_PHONE)
 
+    // Escape closes it and gives focus back; it opens again with the same answers.
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    const opener = page.getByRole('button', { name: 'Join waitlist' }).first()
+    await expect(opener).toBeFocused()
+
+    // Every answer and the button stay reachable on a phone held sideways.
+    await page.setViewportSize({ width: 667, height: 331 })
+    await opener.click()
     await dialog.getByText('Veg', { exact: true }).click()
     await dialog.getByRole('button', { name: 'Join waitlist' }).click()
     await expect(page.getByText('The event is full. You have been added to the waitlist.').first()).toBeVisible()

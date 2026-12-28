@@ -45,9 +45,10 @@
           <p>
             Your name and photo appear on attendee lists and (if you spoke at a meetup) on the
             relevant session page. Your email is only used to contact you about the meetup you
-            RSVP'd to or, occasionally, about community announcements. Only organizers see your
-            phone number and meal preference: the phone to remind you about a meetup you RSVP'd to,
-            the meal to give the hosts catering numbers (counts only, never names).
+            RSVP'd to or, occasionally, about community announcements. If you ask to be reached by
+            phone, organizers of a meetup you RSVP'd to see your number so they can check in with
+            you. Only organizers see your meal preference, to give the hosts catering numbers
+            (counts only, never names).
           </p>
         </section>
 

@@ -46,20 +46,32 @@ const safeLinks = computed(() => ({
   website: sanitizeExternalUrl(props.user?.websiteUrl),
 }))
 
-const form = useForm({
-  name: props.user?.name || '',
-  githubUsername: props.user?.githubUsername || '',
-  bio: props.user?.bio || '',
-  twitterUrl: props.user?.twitterUrl || '',
-  linkedinUrl: props.user?.linkedinUrl || '',
-  websiteUrl: props.user?.websiteUrl || '',
-  phone: props.user?.phone || '',
-  mealPreference: props.user?.mealPreference || '',
-  contactMethod: props.user?.contactMethod || '',
+const fields = (user: Data.User | null) => ({
+  name: user?.name || '',
+  githubUsername: user?.githubUsername || '',
+  bio: user?.bio || '',
+  twitterUrl: user?.twitterUrl || '',
+  linkedinUrl: user?.linkedinUrl || '',
+  websiteUrl: user?.websiteUrl || '',
+  phone: user?.phone || '',
+  mealPreference: user?.mealPreference || '',
+  contactMethod: user?.contactMethod || '',
 })
 
+let saved: Record<string, string> = fields(props.user)
+const form = useForm(fields(props.user))
+
+// Send only what changed: RSVPing saves some of these too, and Back shows this
+// form as it was before that.
 function handleSubmit() {
-  form.put('/profile')
+  form
+    .transform((data) => Object.fromEntries(Object.entries(data).filter(([field, value]) => value !== saved[field])))
+    .put('/profile', {
+      onSuccess: (page) => {
+        saved = fields(page.props.user as Data.User)
+        Object.assign(form, saved)
+      },
+    })
 }
 
 function getUserRoles() {

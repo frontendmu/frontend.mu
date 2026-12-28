@@ -7,7 +7,32 @@ import (
 
 	"app/models"
 	"app/tests"
+	"app/transform"
 )
+
+func TestOrganizersSeeThePhoneOfMembersWhoAskedForIt(t *testing.T) {
+	phone := new("+230 5123 4567")
+	cases := []struct {
+		name, status string
+		method       *string
+		visible      bool
+	}{
+		{"by phone", "confirmed", new("phone"), true},
+		{"by phone, waiting", "waitlist", new("phone"), true},
+		{"by phone, cancelled", "cancelled", new("phone"), false},
+		{"by email", "confirmed", new("email"), false},
+		{"never asked", "confirmed", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			user := models.User{Name: "Ada", Phone: phone, ContactMethod: tc.method}
+			got := transform.AdminAttendees([]models.Rsvp{{Status: tc.status, User: &user}})[0].User.Phone
+			if (got != nil) != tc.visible {
+				t.Errorf("phone visible = %v, want %v", got != nil, tc.visible)
+			}
+		})
+	}
+}
 
 func TestTheAttendeeRosterCountsMealsOfConfirmedAttendees(t *testing.T) {
 	client := tests.New(t)

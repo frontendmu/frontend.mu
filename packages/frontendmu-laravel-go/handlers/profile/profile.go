@@ -82,22 +82,22 @@ func Show(r *web.Request) *web.Response {
 	})
 }
 
-// UpdateProfile holds the profile form. Empty optional fields arrive as nil
-// (Laravel converts empty strings), which clears the column.
+// UpdateProfile holds the profile fields the member changed. RSVPing saves the
+// phone, meal and contact method too, so a form opened before that must not
+// write back the old values: a field left out keeps its value, a blank clears it.
 type UpdateProfile struct {
-	Name           string  `json:"name"`
-	GithubUsername *string `json:"githubUsername"`
-	Bio            *string `json:"bio"`
-	LinkedinURL    *string `json:"linkedinUrl"`
-	TwitterURL     *string `json:"twitterUrl"`
-	WebsiteURL     *string `json:"websiteUrl"`
-	Phone          *string `json:"phone"`
-	MealPreference *string `json:"mealPreference"`
-	ContactMethod  *string `json:"contactMethod"`
+	Name           validation.Sometimes[string]  `json:"name"`
+	GithubUsername validation.Sometimes[*string] `json:"githubUsername"`
+	Bio            validation.Sometimes[*string] `json:"bio"`
+	LinkedinURL    validation.Sometimes[*string] `json:"linkedinUrl"`
+	TwitterURL     validation.Sometimes[*string] `json:"twitterUrl"`
+	WebsiteURL     validation.Sometimes[*string] `json:"websiteUrl"`
+	Phone          validation.Sometimes[*string] `json:"phone"`
+	MealPreference validation.Sometimes[*string] `json:"mealPreference"`
+	ContactMethod  validation.Sometimes[*string] `json:"contactMethod"`
 }
 
 func (f *UpdateProfile) Rules() validation.Rules {
-	byPhone := f.ContactMethod != nil && *f.ContactMethod == "phone"
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.GithubUsername, rule.Max(100)),
@@ -105,10 +105,25 @@ func (f *UpdateProfile) Rules() validation.Rules {
 		rule.Field(&f.LinkedinURL, rule.URL, rule.Max(500)),
 		rule.Field(&f.TwitterURL, rule.URL, rule.Max(500)),
 		rule.Field(&f.WebsiteURL, rule.URL, rule.Max(500)),
-		rule.Field(&f.Phone, append([]validation.Rule{rule.When(byPhone, rule.Required)}, models.PhoneRules...)...),
+		rule.Field(&f.Phone, models.PhoneRules...),
 		rule.Field(&f.MealPreference, rule.In(models.Meals...)),
 		rule.Field(&f.ContactMethod, rule.In(models.ContactMethods...)),
 	)
+}
+
+// unreachable reports whether the change would leave organizers a member to
+// reach by phone, without a number.
+func (f *UpdateProfile) unreachable(user *models.User) bool {
+	method, phone := user.ContactMethod, user.Phone
+	newMethod, methodSent := f.ContactMethod.Get()
+	if methodSent {
+		method = newMethod
+	}
+	newPhone, phoneSent := f.Phone.Get()
+	if phoneSent {
+		phone = newPhone
+	}
+	return (methodSent || phoneSent) && method != nil && *method == "phone" && (phone == nil || *phone == "")
 }
 
 func Update(r *web.Request) *web.Response {
@@ -116,8 +131,12 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	user := models.CurrentUser(r)
+	if form.unreachable(user) {
+		return web.Invalid("phone", "Add a phone number so organizers can reach you, or choose email.")
+	}
 
-	if err := model.Update(r, models.CurrentUser(r), db.Values{
+	if err := model.Update(r, user, db.Values{
 		"name":            form.Name,
 		"github_username": form.GithubUsername,
 		"bio":             form.Bio,

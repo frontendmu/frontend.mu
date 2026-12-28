@@ -196,6 +196,7 @@ func Show(r *web.Request) *web.Response {
 		"meetup":       transform.NewEventDetail(&event),
 		"userRsvp":     userRsvp,
 		"rsvpDetails":  rsvpDetails,
+		"canRsvp":      policies.AcceptsRsvps(r, &event),
 		"rsvpCount":    len(confirmed),
 		"canEdit":      canEdit,
 		"attendees":    attendees,

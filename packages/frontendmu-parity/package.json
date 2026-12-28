@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Black-box parity suite run against the Adonis and Laravel Go backends",
+  "description": "Black-box browser and HTTP checks of the Laravel Go app",
   "scripts": {
-    "test": "playwright test",
+    "test": "PARITY_TARGET=go playwright test",
     "test:go": "PARITY_TARGET=go playwright test"
   },
   "devDependencies": {
