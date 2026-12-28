@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import { Head, usePage, router } from '@inertiajs/vue3'
 import { Link } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
+import LoadingButton from '~/components/base/LoadingButton.vue'
 import SpeakerAvatar from '~/components/shared/SpeakerAvatar.vue'
 import AddToCalendar from '~/components/event/AddToCalendar.vue'
 import RsvpDetailsModal, { type RsvpAnswers } from '~/components/rsvp/RsvpDetailsModal.vue'
@@ -38,7 +39,9 @@ const featureFlags = computed(() => page.props.featureFlags)
 const loginHref = computed(() => `/login?next=${encodeURIComponent(page.url)}`)
 
 // RSVP state
-const isRsvpLoading = ref(false)
+// check: whether the email is verified by now. save: the dialog. Each lasts
+// until the page shows the result, so no button flashes its old label.
+const pendingRsvp = ref<'check' | 'save' | 'cancel' | null>(null)
 const rsvpError = ref<string | null>(null)
 const rsvpNeedsVerification = ref(false)
 const rsvpSuccess = ref<string | null>(null)
@@ -116,9 +119,13 @@ const spotsRemaining = computed(() => {
 // Canonical speakers, derived by the API from talk/other sessions only.
 const allSpeakers = computed(() => props.meetup?.speakers ?? [])
 
+function reloadPage() {
+  return new Promise<void>((resolve) => router.reload({ onFinish: () => resolve() }))
+}
+
 // RSVP handlers
 function openDetails(editing: boolean) {
-  if (!props.meetup) return
+  if (!props.meetup || pendingRsvp.value) return
   editingDetails.value = editing
   detailsErrors.value = null
   detailsError.value = null
@@ -126,16 +133,17 @@ function openDetails(editing: boolean) {
 }
 
 function handleRsvp() {
+  if (pendingRsvp.value) return
   if (!page.props.auth.user?.mustVerifyEmail) {
     openDetails(false)
     return
   }
   // They may have opened the emailed link in another tab, so ask again first.
-  isRsvpLoading.value = true
+  pendingRsvp.value = 'check'
   router.reload({
     only: ['auth'],
     onFinish: () => {
-      isRsvpLoading.value = false
+      pendingRsvp.value = null
       // Signed out meanwhile: the button now says "Login to RSVP".
       if (!page.props.auth.user) return
       if (page.props.auth.user.mustVerifyEmail) {
@@ -154,7 +162,7 @@ function handleRsvp() {
 async function submitDetails(answers: RsvpAnswers) {
   if (!props.meetup) return
 
-  isRsvpLoading.value = true
+  pendingRsvp.value = 'save'
   rsvpError.value = null
   rsvpNeedsVerification.value = false
   rsvpSuccess.value = null
@@ -172,9 +180,9 @@ async function submitDetails(answers: RsvpAnswers) {
     })
 
     if (ok) {
+      await reloadPage()
       rsvpSuccess.value = data.message
       showDetailsModal.value = false
-      router.reload()
       return
     }
 
@@ -195,9 +203,9 @@ async function submitDetails(answers: RsvpAnswers) {
 
     if (response.status === 409) {
       // They RSVP'd in another tab: show that RSVP, whose details they can edit.
+      await reloadPage()
       rsvpError.value = data.message
       showDetailsModal.value = false
-      router.reload()
       return
     }
 
@@ -205,19 +213,19 @@ async function submitDetails(answers: RsvpAnswers) {
   } catch (error) {
     detailsError.value = 'An error occurred. Please try again.'
   } finally {
-    isRsvpLoading.value = false
+    pendingRsvp.value = null
   }
 }
 
 function onDetailsClose() {
-  if (isRsvpLoading.value) return
+  if (pendingRsvp.value) return
   showDetailsModal.value = false
 }
 
 async function handleCancelRsvp() {
-  if (!props.meetup) return
+  if (!props.meetup || pendingRsvp.value) return
 
-  isRsvpLoading.value = true
+  pendingRsvp.value = 'cancel'
   rsvpError.value = null
   rsvpSuccess.value = null
 
@@ -230,15 +238,15 @@ async function handleCancelRsvp() {
     )
 
     if (ok) {
+      await reloadPage()
       rsvpSuccess.value = data.message
-      router.reload()
     } else {
       rsvpError.value = data.message || 'Failed to cancel RSVP'
     }
   } catch (error) {
     rsvpError.value = 'An error occurred. Please try again.'
   } finally {
-    isRsvpLoading.value = false
+    pendingRsvp.value = null
   }
 }
 
@@ -1094,23 +1102,24 @@ const calendarEvent = computed(() => {
                       </Link>
                     </template>
                     <template v-else-if="rsvpAction">
-                      <button
+                      <LoadingButton
                         v-if="rsvpAction === 'cancel'"
-                        :disabled="isRsvpLoading"
-                        class="flex-1 py-3 text-sm font-semibold border border-gray-200 dark:border-verse-800 bg-[oklch(95%_0.03_155)] text-[oklch(38%_0.08_155)] rounded-lg cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        :loading="pendingRsvp === 'cancel'"
+                        loading-label="Cancelling…"
+                        class="flex-1 py-3 text-sm font-semibold border border-gray-200 dark:border-verse-800 bg-[oklch(95%_0.03_155)] text-[oklch(38%_0.08_155)] rounded-lg cursor-pointer transition-colors"
                         @click="handleCancelRsvp"
                       >
-                        <span v-if="isRsvpLoading && !showDetailsModal">Cancelling…</span>
-                        <span v-else>✓ You're in — tap to cancel</span>
-                      </button>
-                      <button
+                        ✓ You're in — tap to cancel
+                      </LoadingButton>
+                      <LoadingButton
                         v-else
-                        :disabled="isRsvpLoading"
-                        class="flex-1 py-3 text-sm font-semibold bg-verse-600 text-white rounded-lg cursor-pointer hover:bg-verse-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        :loading="pendingRsvp === 'check'"
+                        loading-label="Checking…"
+                        class="flex-1 py-3 text-sm font-semibold bg-verse-600 text-white rounded-lg cursor-pointer hover:bg-verse-700 transition-colors"
                         @click="handleRsvp"
                       >
-                        {{ isRsvpLoading ? 'Submitting…' : isFull ? 'Join waitlist' : 'RSVP — claim your spot' }}
-                      </button>
+                        {{ isFull ? 'Join waitlist' : 'RSVP — claim your spot' }}
+                      </LoadingButton>
                     </template>
                     <div
                       v-else
@@ -1166,6 +1175,8 @@ const calendarEvent = computed(() => {
                   <Link v-if="rsvpNeedsVerification" href="/email/verify" class="underline">Resend the link</Link>
                 </p>
                 <p v-if="rsvpSuccess" class="px-6 pb-5 text-[13px] text-emerald-600 dark:text-emerald-400 font-medium">{{ rsvpSuccess }}</p>
+                <!-- Announced once here; the card and the mobile bar both show it. -->
+                <p class="sr-only" role="status">{{ rsvpError ?? rsvpSuccess }}</p>
               </div>
             </div>
           </aside>
@@ -1215,9 +1226,14 @@ const calendarEvent = computed(() => {
       leave-to-class="translate-y-full"
     >
       <div
-        v-if="showMobileRsvp && meetup && rsvpAction"
+        v-if="showMobileRsvp && meetup && (rsvpAction || rsvpSuccess)"
         class="lg:hidden fixed bottom-0 left-0 right-0 z-50 p-5 bg-gray-900 text-white border-t border-gray-700 safe-area-bottom"
       >
+        <p v-if="rsvpError" class="mb-3 text-[13px] text-red-300 font-medium">
+          {{ rsvpError }}
+          <Link v-if="rsvpNeedsVerification" href="/email/verify" class="underline">Resend the link</Link>
+        </p>
+        <p v-else-if="rsvpSuccess" class="mb-3 text-[13px] text-emerald-300 font-medium">{{ rsvpSuccess }}</p>
         <div class="flex items-center justify-between gap-6">
           <div class="flex-1 min-w-0">
             <p class="text-[10px] font-medium text-gray-400">{{ eventStatus }}</p>
@@ -1232,24 +1248,24 @@ const calendarEvent = computed(() => {
               Login
             </Link>
           </template>
-          <template v-else>
-            <button
-              v-if="rsvpAction === 'cancel'"
-              @click="handleCancelRsvp"
-              :disabled="isRsvpLoading"
-              class="px-6 py-2.5 bg-red-600 text-white font-medium rounded-md text-sm"
-            >
-              Cancel
-            </button>
-            <button
-              v-else
-              @click="handleRsvp"
-              :disabled="isRsvpLoading"
-              class="px-6 py-2.5 bg-verse-600 text-white font-medium rounded-md text-sm"
-            >
-              RSVP
-            </button>
-          </template>
+          <LoadingButton
+            v-else-if="rsvpAction === 'cancel'"
+            :loading="pendingRsvp === 'cancel'"
+            loading-label="Cancelling…"
+            class="px-6 py-2.5 bg-red-600 text-white font-medium rounded-md text-sm"
+            @click="handleCancelRsvp"
+          >
+            Cancel
+          </LoadingButton>
+          <LoadingButton
+            v-else-if="rsvpAction === 'rsvp'"
+            :loading="pendingRsvp === 'check'"
+            loading-label="Checking…"
+            class="px-6 py-2.5 bg-verse-600 text-white font-medium rounded-md text-sm"
+            @click="handleRsvp"
+          >
+            RSVP
+          </LoadingButton>
         </div>
       </div>
     </Transition>
@@ -1327,7 +1343,7 @@ const calendarEvent = computed(() => {
     :defaults="detailsDefaults"
     :title="editingDetails ? 'Your RSVP details' : 'Before you RSVP'"
     :submit-label="editingDetails ? 'Save details' : isFull ? 'Join waitlist' : 'Confirm RSVP'"
-    :loading="isRsvpLoading"
+    :loading="pendingRsvp === 'save'"
     :errors="detailsErrors"
     :error="detailsError"
     @submit="submitDetails"

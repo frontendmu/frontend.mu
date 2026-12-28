@@ -26,9 +26,16 @@ function show(message: { success?: string; error?: string } | undefined) {
 show(page.props.flash)
 
 // Follow visits rather than the prop: Inertia keeps the same object when the
-// server flashes the same message twice, as resending a link does.
+// server flashes the same message twice, as resending a link does. A visit for
+// some props only leaves the flash prop as it was, so it has nothing to show.
+let partial = false
 const stopListening = [
-  router.on('success', () => show(page.props.flash)),
+  router.on('start', ({ detail: { visit } }) => {
+    partial = visit.only.length > 0 || visit.except.length > 0
+  }),
+  router.on('success', () => {
+    if (!partial) show(page.props.flash)
+  }),
   router.on('networkError', () => show({ error: "Couldn't reach the server. Try again." })),
 ]
 onUnmounted(() => stopListening.forEach((stop) => stop()))
