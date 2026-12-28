@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { usePage, router } from '@inertiajs/vue3'
 import { Link } from '@inertiajs/vue3'
+import LoadingButton from '~/components/base/LoadingButton.vue'
 import Logo from '~/components/layout/Logo.vue'
 import MenuItem from '~/components/layout/MenuItem.vue'
 import {
@@ -50,8 +51,23 @@ const isAdmin = computed(() => {
   return user.value.roles.some((role) => role.name === 'organizer' || role.name === 'superadmin')
 })
 
+const isLoggingOut = ref(false)
+
 function handleLogout() {
-  router.post('/logout')
+  isLoggingOut.value = true
+  router.post(
+    '/logout',
+    {},
+    {
+      // The mobile menu stays open until then, to show the pending state.
+      onSuccess: () => {
+        closeMobileMenu({ restoreFocus: false })
+      },
+      onFinish: () => {
+        isLoggingOut.value = false
+      },
+    }
+  )
 }
 
 const links: TMenu = {
@@ -317,11 +333,6 @@ function toggleMobileSection(key: string) {
   expandedSections.value = isSectionExpanded(key)
     ? expandedSections.value.filter((sectionKey) => sectionKey !== key)
     : [...expandedSections.value, key]
-}
-
-async function handleMobileLogout() {
-  await closeMobileMenu({ restoreFocus: false })
-  handleLogout()
 }
 
 function waitForMilliseconds(duration: number) {
@@ -625,12 +636,14 @@ onUnmounted(() => {
             </template>
 
             <li v-if="isAuthenticated">
-              <button
-                @click="handleLogout"
+              <LoadingButton
+                :loading="isLoggingOut"
+                loading-label="Logging out…"
                 class="px-3 py-1.5 rounded-lg text-xs font-bold text-red-500/70 hover:text-red-500 transition-colors"
+                @click="handleLogout"
               >
                 Logout
-              </button>
+              </LoadingButton>
             </li>
           </ul>
         </div>
@@ -768,14 +781,15 @@ onUnmounted(() => {
                   {{ link.title }}
                 </Link>
 
-                <button
+                <LoadingButton
                   v-if="isAuthenticated"
-                  type="button"
-                  class="mobile-inline-action mobile-focus inline-flex items-center text-[0.8rem] font-semibold uppercase tracking-[0.18em] text-red-600 transition-colors hover:text-red-500 dark:text-red-300"
-                  @click="handleMobileLogout"
+                  :loading="isLoggingOut"
+                  loading-label="Logging out…"
+                  class="mobile-inline-action mobile-focus text-[0.8rem] font-semibold uppercase tracking-[0.18em] text-red-600 transition-colors hover:text-red-500 dark:text-red-300"
+                  @click="handleLogout"
                 >
                   Logout
-                </button>
+                </LoadingButton>
               </div>
 
               <div class="shrink-0 -translate-x-px">
@@ -1136,12 +1150,13 @@ onUnmounted(() => {
   background: rgba(15, 23, 42, 0.05);
 }
 
-.mobile-inline-action {
+/* :deep, since scoped styles don't reach the button inside LoadingButton. */
+:deep(.mobile-inline-action) {
   position: relative;
   padding-bottom: 0.2rem;
 }
 
-.mobile-inline-action::after {
+:deep(.mobile-inline-action)::after {
   content: '';
   position: absolute;
   right: 0;
@@ -1153,16 +1168,16 @@ onUnmounted(() => {
   transition: opacity 180ms ease;
 }
 
-.mobile-inline-action:hover::after,
-.mobile-inline-action:focus-visible::after {
+:deep(.mobile-inline-action):hover::after,
+:deep(.mobile-inline-action):focus-visible::after {
   opacity: 0.42;
 }
 
-.mobile-focus {
+:deep(.mobile-focus) {
   outline: none;
 }
 
-.mobile-focus:focus-visible {
+:deep(.mobile-focus):focus-visible {
   box-shadow:
     0 0 0 2px var(--color-verse-400),
     0 0 0 5px rgba(248, 250, 252, 0.96);
@@ -1180,7 +1195,7 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.04);
 }
 
-:where(.dark *, .dark) .mobile-focus:focus-visible {
+:deep(.mobile-focus:focus-visible:where(.dark *, .dark)) {
   box-shadow:
     0 0 0 2px var(--color-verse-300),
     0 0 0 5px rgba(2, 6, 23, 0.96);

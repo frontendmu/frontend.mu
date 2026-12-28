@@ -5,6 +5,8 @@ interface TurnstileOptions {
   theme: 'auto'
   callback: () => void
   'expired-callback': () => void
+  'error-callback': () => void
+  'before-interactive-callback': () => void
 }
 
 interface Turnstile {
@@ -18,6 +20,11 @@ declare global {
     turnstile?: Turnstile
   }
 }
+
+/** `interactive`: Cloudflare shows a checkbox and waits for the visitor. */
+export type TurnstileState = 'checking' | 'interactive' | 'passed' | 'failed'
+
+const CHECK_TIMEOUT_MS = 20_000
 
 let script: Promise<Turnstile> | undefined
 
@@ -39,17 +46,28 @@ function loadTurnstile(): Promise<Turnstile> {
 </script>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 // Puts a Cloudflare Turnstile check inside the surrounding form. Cloudflare
-// adds the cf-turnstile-response field the server verifies; `passed` is true
-// while that field holds a token.
+// adds the cf-turnstile-response field the server verifies; `state` is
+// 'passed' while that field holds a token.
 const props = defineProps<{ siteKey: string; action: string }>()
-const passed = defineModel<boolean>('passed', { required: true })
+const state = defineModel<TurnstileState>('state', { required: true })
 
 const container = ref<HTMLDivElement | null>(null)
-const failed = ref(false)
 let widgetId: string | undefined
+
+// A blocker can swallow the script or the challenge without any error. A
+// check that still passes later replaces the failure.
+watch(
+  state,
+  (value, _, onCleanup) => {
+    if (value !== 'checking') return
+    const timer = setTimeout(() => (state.value = 'failed'), CHECK_TIMEOUT_MS)
+    onCleanup(() => clearTimeout(timer))
+  },
+  { immediate: true }
+)
 
 onMounted(async () => {
   try {
@@ -59,12 +77,14 @@ onMounted(async () => {
         sitekey: props.siteKey,
         action: props.action,
         theme: 'auto',
-        callback: () => (passed.value = true),
-        'expired-callback': () => (passed.value = false),
+        callback: () => (state.value = 'passed'),
+        'expired-callback': () => (state.value = 'checking'),
+        'error-callback': () => (state.value = 'failed'),
+        'before-interactive-callback': () => (state.value = 'interactive'),
       })
     }
   } catch {
-    failed.value = true
+    state.value = 'failed'
   }
 })
 
@@ -76,7 +96,7 @@ onBeforeUnmount(() => {
 /** Starts a new check: a token is good for one submission only. */
 function reset() {
   if (!widgetId) return
-  passed.value = false
+  state.value = 'checking'
   window.turnstile?.reset(widgetId)
 }
 
@@ -86,8 +106,12 @@ defineExpose({ reset })
 <template>
   <div>
     <div ref="container" class="flex justify-center min-h-[65px]" />
-    <p v-if="failed" class="text-sm text-red-600 dark:text-red-400 text-center">
-      The security check couldn't load. Disable any blocker for challenges.cloudflare.com and reload.
+    <p
+      v-if="state === 'failed'"
+      role="alert"
+      class="text-sm text-red-600 dark:text-red-400 text-center"
+    >
+      The security check couldn't run. Disable any blocker for challenges.cloudflare.com and reload.
     </p>
   </div>
 </template>

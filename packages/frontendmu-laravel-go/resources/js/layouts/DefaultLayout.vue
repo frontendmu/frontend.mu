@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { Link, usePage } from '@inertiajs/vue3'
+import { onUnmounted, ref } from 'vue'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import LayoutBackdrop from '~/components/layout/LayoutBackdrop.vue'
 import SiteNavigation from '~/components/layout/Navigation.vue'
@@ -15,20 +15,23 @@ function dismiss() {
   showFlash.value = false
 }
 
-watch(
-  () => page.props.flash,
-  (val) => {
-    if (val?.success || val?.error) {
-      flash.value = val
-      showFlash.value = true
-      if (flashTimer) clearTimeout(flashTimer)
-      flashTimer = setTimeout(() => {
-        showFlash.value = false
-      }, 5000)
-    }
-  },
-  { immediate: true }
-)
+function show(message: { success?: string; error?: string } | undefined) {
+  if (!message?.success && !message?.error) return
+  flash.value = message
+  showFlash.value = true
+  if (flashTimer) clearTimeout(flashTimer)
+  flashTimer = setTimeout(dismiss, 5000)
+}
+
+show(page.props.flash)
+
+// Follow visits rather than the prop: Inertia keeps the same object when the
+// server flashes the same message twice, as resending a link does.
+const stopListening = [
+  router.on('success', () => show(page.props.flash)),
+  router.on('networkError', () => show({ error: "Couldn't reach the server. Try again." })),
+]
+onUnmounted(() => stopListening.forEach((stop) => stop()))
 </script>
 
 <template>
@@ -64,6 +67,7 @@ watch(
           class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100]"
         >
           <div
+            :role="flash.success ? 'status' : 'alert'"
             class="flex items-center gap-3 pl-4 pr-2 py-2.5 rounded-lg border text-sm shadow-sm"
             :class="
               flash.success

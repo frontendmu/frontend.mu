@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3'
+import { Form, Head, Link, usePage } from '@inertiajs/vue3'
 import type { Data } from '~/types/data'
 import { computed } from 'vue'
+import LoadingButton from '~/components/base/LoadingButton.vue'
 
 defineProps<{ token: string; email: string; expired: boolean }>()
 
@@ -51,8 +52,7 @@ const inputClass =
             {{ errors.email || errors.password || Object.values(errors)[0] }}
           </div>
 
-          <form method="POST" action="/reset-password" class="space-y-4">
-            <input type="hidden" name="_token" :value="$page.props.auth.csrfToken" />
+          <Form v-slot="{ processing }" method="post" action="/reset-password" class="space-y-4">
             <input type="hidden" name="token" :value="token" />
 
             <div>
@@ -110,13 +110,15 @@ const inputClass =
               />
             </div>
 
-            <button
+            <LoadingButton
               type="submit"
+              :loading="processing"
+              loading-label="Saving…"
               class="w-full py-2.5 bg-verse-600 text-white text-sm font-medium rounded-md hover:bg-verse-700 transition-colors"
             >
               Reset password
-            </button>
-          </form>
+            </LoadingButton>
+          </Form>
         </template>
       </div>
     </div>

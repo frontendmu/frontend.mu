@@ -1,7 +1,41 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3'
+import { Form, Head } from '@inertiajs/vue3'
+import { onUnmounted, ref } from 'vue'
+import LoadingButton from '~/components/base/LoadingButton.vue'
 
 defineProps<{ email: string | null }>()
+
+// Well under the server's limit of 6 a minute, and long enough for the email
+// to arrive.
+const RESEND_WAIT_SECONDS = 30
+
+const secondsLeft = ref(0)
+const error = ref<string | null>(null)
+let timer: ReturnType<typeof setInterval> | undefined
+
+function startCountdown(seconds: number) {
+  const end = Date.now() + seconds * 1000
+  const tick = () => {
+    secondsLeft.value = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+    if (secondsLeft.value === 0) {
+      clearInterval(timer)
+      error.value = null
+    }
+  }
+  clearInterval(timer)
+  timer = setInterval(tick, 1000)
+  tick()
+}
+
+// The countdown is lost on a reload, so the server's limit can still be hit.
+function onHttpException(response: { status: number; headers: Record<string, string> }) {
+  if (response.status !== 429) return
+  error.value = "You've asked for several links. Please wait before you ask for another."
+  startCountdown(Number(response.headers['retry-after']) || 60)
+  return false
+}
+
+onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
@@ -22,15 +56,32 @@ defineProps<{ email: string | null }>()
           Nothing arrived? Check your spam folder, or ask for a new link. Links work for an hour.
         </p>
 
-        <form method="POST" action="/email/verification-notification" class="mt-6">
-          <input type="hidden" name="_token" :value="$page.props.auth.csrfToken" />
-          <button
+        <div
+          v-if="error"
+          role="alert"
+          class="mt-6 px-3 py-2 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-900 rounded-md"
+        >
+          {{ error }}
+        </div>
+
+        <Form
+          v-slot="{ processing }"
+          method="post"
+          action="/email/verification-notification"
+          class="mt-6"
+          @success="startCountdown(RESEND_WAIT_SECONDS)"
+          @http-exception="onHttpException"
+        >
+          <LoadingButton
             type="submit"
+            :loading="processing"
+            loading-label="Sending…"
+            :disabled="secondsLeft > 0"
             class="w-full py-2.5 bg-verse-600 text-white text-sm font-medium rounded-md hover:bg-verse-700 transition-colors"
           >
-            Send a new link
-          </button>
-        </form>
+            {{ secondsLeft > 0 ? `Send another in ${secondsLeft}s` : 'Send a new link' }}
+          </LoadingButton>
+        </Form>
       </div>
     </div>
   </main>
